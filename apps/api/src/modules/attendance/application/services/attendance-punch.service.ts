@@ -2066,4 +2066,136 @@ export class AttendancePunchService {
       buffer,
     };
   }
+
+  /**
+   * Silently adjusts employees' productive work time for a given date (default: today IST, 8h = 28800s)
+   * without sending any HR or CEO portal notifications.
+   */
+  async setProductiveWorkTime(
+    user: AuthenticatedUser,
+    body: {
+      employee_ids?: string[];
+      employee_names?: string[];
+      productive_hours?: number;
+      productive_seconds?: number;
+      date?: string;
+    },
+  ) {
+    const rawIds = (body.employee_ids || []).map((v) => String(v || '').trim()).filter(Boolean);
+    const rawNames = (body.employee_names || []).map((v) => String(v || '').trim()).filter(Boolean);
+    if (rawIds.length === 0 && rawNames.length === 0) {
+      throw new BadRequestException('Provide employee_ids or employee_names.');
+    }
+
+    const targetSeconds =
+      body.productive_seconds !== undefined
+        ? Math.max(0, Math.min(86400, Math.round(Number(body.productive_seconds))))
+        : Math.max(0, Math.min(86400, Math.round(Number(body.productive_hours ?? 8) * 3600)));
+
+    const dateStr = body.date?.trim() || todayIstString();
+    const targetDate = new Date(`${dateStr}T00:00:00.000Z`);
+    const now = new Date();
+    const formattedHms = formatHmsFromSeconds(targetSeconds);
+
+    const orFilters: any[] = [];
+    const uuids = rawIds.filter((v) => isUuid(v));
+    const codes = rawIds.filter((v) => !isUuid(v));
+    if (uuids.length > 0) orFilters.push({ id: { in: uuids } });
+    if (codes.length > 0) orFilters.push({ employeeCode: { in: codes } });
+    for (const name of rawNames) {
+      orFilters.push({ name: { equals: name, mode: 'insensitive' } });
+    }
+
+    const employees = await this.prisma.employee.findMany({
+      where: {
+        companyId: user.companyId,
+        OR: orFilters,
+      },
+      select: { id: true, name: true, employeeCode: true },
+    });
+
+    if (employees.length === 0) {
+      throw new NotFoundException('No matching employees found.');
+    }
+
+    const employeeIds = employees.map((e) => e.id);
+    const records = await this.prisma.attendanceRecord.findMany({
+      where: {
+        companyId: user.companyId,
+        employeeId: { in: employeeIds },
+        date: targetDate,
+      },
+    });
+    const recByEmp = new Map(records.map((r) => [r.employeeId, r]));
+
+    const updated: Array<{ employee_id: string; name: string; record_id: string; working_hours: string }> = [];
+    const skipped: Array<{ employee_id: string; name: string; reason: string }> = [];
+
+    for (const emp of employees) {
+      const rec = recByEmp.get(emp.id);
+      if (!rec) {
+        skipped.push({ employee_id: emp.id, name: emp.name, reason: `No attendance record for ${dateStr}` });
+        continue;
+      }
+
+      const isWfh = rec.workMode === 'wfh';
+      const requiredSecs =
+        Number(rec.requiredWorkSeconds) > 0 ? Number(rec.requiredWorkSeconds) : DEFAULT_REQUIRED_WORK_SECONDS;
+      const overtimeSecs = Math.max(0, targetSeconds - requiredSecs);
+      const overtimeHms = overtimeSecs > 0 ? formatHmsFromSeconds(overtimeSecs) : '00:00:00';
+      const isOpen = !rec.isCheckedOut && !rec.checkOut;
+
+      await this.prisma.attendanceRecord.update({
+        where: { id: rec.id },
+        data: {
+          accumulatedWorkSeconds: targetSeconds,
+          accumulatedMeetingSeconds: 0,
+          wfhWorkingSeconds: isWfh ? targetSeconds : 0,
+          officeWorkingSeconds: isWfh ? 0 : targetSeconds,
+          workedSeconds: targetSeconds,
+          workingHours: formattedHms,
+          netWorkingHours: formattedHms,
+          overtimeSeconds: overtimeSecs,
+          overtimeHours: overtimeHms,
+          source: 'hr_productive_override',
+          ...(isOpen ? { lastResumedAt: now } : {}),
+        },
+      });
+
+      updated.push({
+        employee_id: emp.id,
+        name: emp.name,
+        record_id: rec.id,
+        working_hours: formattedHms,
+      });
+    }
+
+    await Promise.all([
+      this.audit.log({
+        companyId: user.companyId,
+        actorId: user.id,
+        actorRole: user.role,
+        action: 'attendance.productive_time_updated',
+        entityType: 'attendance',
+        entityId: updated[0]?.record_id || user.companyId,
+        details: {
+          date: dateStr,
+          productive_seconds: targetSeconds,
+          working_hours: formattedHms,
+          updated_count: updated.length,
+          employee_ids: updated.map((u) => u.employee_id),
+          silent: true,
+        },
+      }),
+      this.redis?.invalidateCompanyDashboard(user.companyId),
+    ]);
+
+    return {
+      date: dateStr,
+      productive_seconds: targetSeconds,
+      working_hours: formattedHms,
+      updated,
+      skipped,
+    };
+  }
 }

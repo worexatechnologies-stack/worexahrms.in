@@ -26,6 +26,7 @@ export interface AttendanceDurationInput {
   officeWorkingSeconds?: number;
   presencePauseSeconds?: number;
   requiredWorkSeconds?: number;
+  source?: string | null;
   breaks?: Array<{ started_at?: string; ended_at?: string }>;
   companySlug: string;
   nowMs?: number;
@@ -151,7 +152,7 @@ export function computeLiveWorkingDurations(input: AttendanceDurationInput): Liv
       breakSecs += delta;
     }
 
-    if (!isPaused && input.checkInIstMs) {
+    if (!isPaused && input.checkInIstMs && input.source !== 'hr_productive_override') {
       const tracked = workSecs + meetingSecs + lunchSecs + breakSecs;
       const missingWork = Math.max(0, Math.floor((nowMs - input.checkInIstMs) / 1000) - tracked);
       if (missingWork > 60) {

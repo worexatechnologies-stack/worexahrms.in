@@ -28,6 +28,7 @@ import {
   RequestBreakDto,
   RequestEarlyCheckoutDto,
   ResetLateCheckinTokensDto,
+  SetProductiveWorkTimeDto,
   StartBreakDto,
   UpdateAttendanceSettingsDto,
   UpdateDailyTaskDto,
@@ -275,6 +276,16 @@ export class AttendanceController {
         ? 'Employee clock-in approval tokens reset.'
         : 'All clock-in approval tokens reset.',
     );
+  }
+
+  @Post('set-productive-time')
+  @Roles('hr')
+  async setProductiveWorkTime(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() body: SetProductiveWorkTimeDto,
+  ) {
+    const result = await this.attendanceService.setProductiveWorkTime(user, body);
+    return ok(result, 'Productive work time updated.');
   }
 
   @Post('approve-break')

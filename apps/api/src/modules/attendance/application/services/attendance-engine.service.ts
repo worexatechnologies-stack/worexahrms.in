@@ -228,6 +228,7 @@ export class AttendanceEngineService implements OnModuleInit {
       officeWorkingSeconds: rec.officeWorkingSeconds,
       presencePauseSeconds: rec.presencePauseSeconds,
       requiredWorkSeconds: rec.requiredWorkSeconds,
+      source: rec.source ?? null,
       breaks: breaksRaw,
       companySlug,
     });

@@ -88,4 +88,26 @@ describe('working-hours.calculator', () => {
     expect(estDone.eligible).toBe(true);
     expect(estDone.remaining_work_seconds).toBe(0);
   });
+
+  it('respects hr_productive_override without re-adding check-in wall-clock gap seconds', () => {
+    const checkInMs = new Date('2026-12-17T09:50:00+05:30').getTime();
+    const nowMs = new Date('2026-12-17T18:30:00+05:30').getTime(); // 8h 40m after check-in
+
+    const out = computeLiveWorkingDurations({
+      dateStr: '2026-12-17',
+      checkIn: '09:50:00',
+      checkInIstMs: checkInMs,
+      clockInAtMs: checkInMs,
+      lastResumedAtMs: nowMs,
+      activeActivityType: 'working',
+      accumulatedWorkSeconds: 28800,
+      requiredWorkSeconds: 28800,
+      source: 'hr_productive_override',
+      companySlug: 'worexa',
+      nowMs,
+    });
+
+    expect(out.live_productive_working_seconds).toBe(28800);
+    expect(out.working_hours).toBe('08:00:00');
+  });
 });

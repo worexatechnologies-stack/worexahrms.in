@@ -32,6 +32,7 @@ describe('AttendanceController HTTP surface', () => {
       'approve-late-checkin',
       'reject-late-checkin',
       'reset-late-checkin-tokens',
+      'set-productive-time',
     ]) {
       expect(registeredPaths).toContain(activeRoute);
     }

@@ -129,6 +129,19 @@ export class AttendanceService {
     return this.breaksService.resetLateCheckinTokens(user, employeeId);
   }
 
+  setProductiveWorkTime(
+    user: AuthenticatedUser,
+    body: {
+      employee_ids?: string[];
+      employee_names?: string[];
+      productive_hours?: number;
+      productive_seconds?: number;
+      date?: string;
+    },
+  ) {
+    return this.punchService.setProductiveWorkTime(user, body);
+  }
+
   approveBreak(
     user: AuthenticatedUser,
     body: {

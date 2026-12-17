@@ -175,7 +175,12 @@ export function computeTimers(session: any, options: any = {}) {
     // records the untracked interval is work done before the current activity.
     // But when the employee is on a live break or paused, the "gap" is exactly
     // the ongoing break/pause interval — it must NOT be counted as work.
-    if (!isPaused && !isOnBreak && (state === 'working' || state === 'meeting')) {
+    if (
+      !isPaused &&
+      !isOnBreak &&
+      (state === 'working' || state === 'meeting') &&
+      session.source !== 'hr_productive_override'
+    ) {
       const checkInDate = parseServerDate(session.date && session.check_in ? `${session.date} ${session.check_in}` : null)
       const elapsedSinceCheckIn = checkInDate
         ? Math.max(0, Math.floor((Date.now() - checkInDate.getTime()) / 1000))
