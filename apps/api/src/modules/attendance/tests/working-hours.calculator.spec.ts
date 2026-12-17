@@ -20,10 +20,10 @@ describe('working-hours.calculator', () => {
     });
 
     expect(out.total_break_seconds).toBe(3600);
-    expect(out.live_productive_working_seconds).toBe(30600);
-    expect(out.live_wfh_working_seconds).toBe(30600);
+    expect(out.live_productive_working_seconds).toBe(34200);
+    expect(out.live_wfh_working_seconds).toBe(34200);
     expect(out.live_office_working_seconds).toBe(0);
-    expect(out.working_hours).toBe('08:30:00');
+    expect(out.working_hours).toBe('09:30:00');
   });
 
   it('ignores Auto-Paused System Sleep pause state when calculating live durations', () => {

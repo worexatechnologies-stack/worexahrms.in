@@ -110,14 +110,14 @@ export class AttendancePunchService {
   private manualNetHours(
     checkIn: string,
     checkOut: string,
-    breakSecs: number,
+    _breakSecs: number,
   ): { hours: string; workedSecs: number } {
     const baseDate = '2026-01-01';
     const sMs = parseIstDateTime(baseDate, checkIn).getTime();
     const eMs = parseIstDateTime(baseDate, checkOut).getTime();
     let gross = Math.floor((eMs - sMs) / 1000);
     if (gross < 0) gross += 86400;
-    const workedSecs = Math.max(0, gross - breakSecs);
+    const workedSecs = Math.max(0, gross);
     return { hours: formatHmsFromSeconds(workedSecs), workedSecs };
   }
 
@@ -1376,7 +1376,7 @@ export class AttendancePunchService {
       user.companyId,
       user.id,
       'Check-Out',
-      `Checked out at ${label} IST. Net hours worked excluding breaks: ${live.working_hours}.${adjustFlag ? ' (Overtime recorded.)' : ''}`,
+      `Checked out at ${label} IST. Working hours (including breaks): ${live.working_hours}.${adjustFlag ? ' (Overtime recorded.)' : ''}`,
     );
 
     await this.redis?.invalidateCompanyDashboard(user.companyId);

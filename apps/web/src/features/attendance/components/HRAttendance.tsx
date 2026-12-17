@@ -170,7 +170,7 @@ function computeNetHoursFromForm(f) {
   }
   let gross = cout - cin
   if (gross < 0) gross += 86400 // shift crosses midnight
-  return fmtHMS(Math.max(0, gross - computeBreakSecondsFromForm(f)))
+  return fmtHMS(Math.max(0, gross))
 }
 
 function formatSeconds(seconds) {
@@ -1081,7 +1081,7 @@ export default function HrAttendance() {
                             className="w-full h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0f172a] text-xs font-semibold text-slate-900 dark:text-white tabular-nums focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
                           />
                           <span className="block mt-1 text-[11px] text-slate-500 dark:text-slate-400">
-                            Excluded from net productive working hours
+                            Included in 8-hour working hours
                           </span>
                         </div>
                       </div>
@@ -1134,7 +1134,7 @@ export default function HrAttendance() {
                             className="w-full h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0f172a] text-xs font-semibold text-slate-900 dark:text-white tabular-nums focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
                           />
                           <span className="block mt-1 text-[11px] text-slate-500 dark:text-slate-400">
-                            Excluded from net productive working hours
+                            Included in 8-hour working hours
                           </span>
                         </div>
                       </div>

@@ -899,13 +899,10 @@ export class AttendanceEngineService implements OnModuleInit {
         openOtherPauseSecs += openPauseDelta;
       }
     }
-    const combinedBreakAndPauseSecs = Math.max(
-      totalBreakSecs + effectivePresencePauseSecs + openOtherPauseSecs,
-      (rec.accumulatedBreakSeconds || 0) + openOtherPauseSecs,
-    );
+    const nonWorkingPauseSecs = effectivePresencePauseSecs + openOtherPauseSecs;
     const netSecs = Math.max(
       0,
-      Math.floor((cutoffForRec.getTime() - checkInDt.getTime()) / 1000) - combinedBreakAndPauseSecs,
+      Math.floor((cutoffForRec.getTime() - checkInDt.getTime()) / 1000) - nonWorkingPauseSecs,
     );
     const workingHours = `${String(Math.floor(netSecs / 3600)).padStart(2, '0')}:${String(
       Math.floor((netSecs % 3600) / 60),

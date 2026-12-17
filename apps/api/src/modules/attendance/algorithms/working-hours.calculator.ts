@@ -96,7 +96,7 @@ export function computeLiveWorkingDurations(input: AttendanceDurationInput): Liv
 
     const productiveSecs = Math.max(
       0,
-      Math.floor((endMs - input.checkInIstMs) / 1000) - manualBreakSecs - presencePauseSecs,
+      Math.floor((endMs - input.checkInIstMs) / 1000) - presencePauseSecs,
     );
     const ot = calculateOvertime(productiveSecs, requiredSecs);
     const formatted = formatHmsFromSeconds(productiveSecs);
@@ -110,7 +110,7 @@ export function computeLiveWorkingDurations(input: AttendanceDurationInput): Liv
       live_wfh_working_seconds: input.workMode === 'wfh' ? productiveSecs : 0,
       live_office_working_seconds: input.workMode === 'wfh' ? 0 : productiveSecs,
       live_productive_working_seconds: productiveSecs,
-      live_total_session_seconds: productiveSecs + manualBreakSecs,
+      live_total_session_seconds: productiveSecs,
       worked_seconds: productiveSecs,
       total_break_seconds: manualBreakSecs,
       net_working_hours: formatted,
@@ -163,8 +163,11 @@ export function computeLiveWorkingDurations(input: AttendanceDurationInput): Liv
     }
   }
 
-  const productiveSecs = workSecs + meetingSecs;
-  const totalSession = productiveSecs + lunchSecs + breakSecs;
+  const breakTotal = lunchSecs + breakSecs;
+  const productiveSecs = workSecs + meetingSecs + breakTotal;
+  const totalSession = productiveSecs;
+  if ((input.workMode || 'office') === 'wfh') wfhSecs += breakTotal;
+  else officeSecs += breakTotal;
   const ot = calculateOvertime(productiveSecs, requiredSecs);
   const formatted = formatHmsFromSeconds(productiveSecs);
 

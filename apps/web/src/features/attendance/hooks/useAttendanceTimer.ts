@@ -195,8 +195,11 @@ export function computeTimers(session: any, options: any = {}) {
     }
   }
 
-  const productive   = work + meeting
-  const totalSession = productive + lunch + otherBreak
+  const totalBreaks  = lunch + otherBreak
+  const productive   = work + meeting + totalBreaks
+  const totalSession = productive
+  if (mode === 'wfh') wfh += totalBreaks
+  else office += totalBreaks
 
   return { work, meeting, lunch, otherBreak, productive, wfh, office, totalSession, extendedBreak: 0, state, isCheckedOut }
 }

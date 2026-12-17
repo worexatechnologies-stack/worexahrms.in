@@ -1136,44 +1136,11 @@ export class DashboardService {
           checkout_unlocks_at: null,
         };
       } else {
-        const scheduledBreakWindows: Array<{ startMs: number; endMs: number }> = [];
-        const lStart = parseIstDateTime(todayStr, `${attSettings?.lunch_start || '13:30'}:00`);
-        const lEnd = parseIstDateTime(todayStr, `${attSettings?.lunch_end || '14:30'}:00`);
-        const lDurMin = Number(attSettings?.lunch_duration_min);
-        if (lEnd > lStart && (!Number.isFinite(lDurMin) || lDurMin > 0)) {
-          const lEndMs =
-            Number.isFinite(lDurMin) && lDurMin > 0
-              ? Math.min(lEnd.getTime(), lStart.getTime() + lDurMin * 60000)
-              : lEnd.getTime();
-          if (lEndMs > lStart.getTime()) {
-            scheduledBreakWindows.push({ startMs: lStart.getTime(), endMs: lEndMs });
-          }
-        }
-        const eStart = parseIstDateTime(todayStr, `${attSettings?.evening_start || '16:30'}:00`);
-        const eEnd = parseIstDateTime(todayStr, `${attSettings?.evening_end || '17:00'}:00`);
-        const eDurMin = Number(attSettings?.evening_duration_min);
-        if (eEnd > eStart && (!Number.isFinite(eDurMin) || eDurMin > 0)) {
-          const eEndMs =
-            Number.isFinite(eDurMin) && eDurMin > 0
-              ? Math.min(eEnd.getTime(), eStart.getTime() + eDurMin * 60000)
-              : eEnd.getTime();
-          if (eEndMs > eStart.getTime()) {
-            scheduledBreakWindows.push({ startMs: eStart.getTime(), endMs: eEndMs });
-          }
-        }
-
-        if (activeBreakSession?.expectedEndAt) {
-          scheduledBreakWindows.push({
-            startMs: activeBreakSession.startedAt.getTime(),
-            endMs: activeBreakSession.expectedEndAt.getTime(),
-          });
-        }
-
         const est = estimateIndividualCheckoutUnlockMs({
           nowMs: Date.now(),
           productiveSeconds: formattedTodayBase.live_productive_working_seconds ?? 0,
           requiredWorkSeconds: formattedTodayBase.required_work_seconds,
-          scheduledBreakWindows,
+          scheduledBreakWindows: [],
         });
         formattedToday = {
           ...formattedTodayBase,

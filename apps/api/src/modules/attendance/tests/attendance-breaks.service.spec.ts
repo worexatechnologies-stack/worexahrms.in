@@ -500,9 +500,9 @@ describe('AttendanceBreaksService Approvals & Sync', () => {
           data: expect.objectContaining({
             activeActivityType: 'working',
             breakStartTime: null,
-            netWorkingHours: '04:30:00',
-            workingHours: '04:30:00',
-            workedSeconds: 16200,
+            netWorkingHours: '05:00:00',
+            workingHours: '05:00:00',
+            workedSeconds: 18000,
           }),
         }),
       );

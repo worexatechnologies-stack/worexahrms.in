@@ -225,7 +225,7 @@ export default function SelfServiceDashboard() {
   })() : 0
 
   const storedNet = today.working_hours || today.net_working_hours
-  const liveNetSecs = Math.max(0, liveTimer.productive - (isViyana ? 0 : manualBreakSecs))
+  const liveNetSecs = Math.max(0, liveTimer.productive)
   const workingHours = hasApprovedCheckin
     ? (!isViyana && isManualSnapshot && storedNet ? storedNet : formatTimer(liveNetSecs))
     : '00:00:00'
@@ -581,36 +581,7 @@ export default function SelfServiceDashboard() {
       const [h, m] = part.split(':').map(Number)
       if (isNaN(h) || isNaN(m)) return null
       const checkInMins = h * 60 + m
-      let endMins = checkInMins + Math.round(shiftTargetSecs / 60)
-
-      if (!isViyana) {
-        const toMins = (hm: string) => {
-          const [bh, bm] = String(hm || '').split(':').map(Number)
-          return Number.isFinite(bh) && Number.isFinite(bm) ? bh * 60 + bm : null
-        }
-        const lunchInfo = resolveBreakWindowInfo(
-          rawSettings?.lunch_start,
-          rawSettings?.lunch_end,
-          rawSettings?.lunch_duration_min,
-          60,
-        )
-        const eveningInfo = resolveBreakWindowInfo(
-          rawSettings?.evening_start,
-          rawSettings?.evening_end,
-          rawSettings?.evening_duration_min,
-          30,
-        )
-        const windows = [
-          lunchInfo.enabled ? { start: toMins(lunchInfo.startHm), dur: lunchInfo.effectiveMins } : null,
-          eveningInfo.enabled ? { start: toMins(eveningInfo.startHm), dur: eveningInfo.effectiveMins } : null,
-        ].filter((w): w is { start: number; dur: number } => Boolean(w && w.start !== null && w.dur > 0))
-        windows.sort((a, b) => a.start - b.start)
-        for (const w of windows) {
-          if (w.start >= checkInMins && w.start < endMins) {
-            endMins += w.dur
-          }
-        }
-      }
+      const endMins = checkInMins + Math.round(shiftTargetSecs / 60)
 
       const outH = Math.floor(endMins / 60) % 24
       const outM = endMins % 60

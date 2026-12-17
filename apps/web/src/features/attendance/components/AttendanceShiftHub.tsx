@@ -64,8 +64,8 @@ export default function AttendanceShiftHub({
   const remainingSecs = Math.max(0, shiftTargetSecs - liveNetSecs)
   const remainingFormatted = formatTimer(remainingSecs)
 
-  const totalTrackedSecs = liveNetSecs + (manualBreakSecs || 0)
-  const focusRatio = totalTrackedSecs > 0 ? Math.min(1, Math.max(0.1, liveNetSecs / totalTrackedSecs)) : 1
+  const focusSecs = Math.max(0, liveNetSecs - (manualBreakSecs || 0))
+  const focusRatio = liveNetSecs > 0 ? Math.min(1, Math.max(0.1, focusSecs / liveNetSecs)) : 1
   const focusPercent = Math.round(focusRatio * 100)
 
   // SVG Geometry for Radial Activity Ring Gauge
