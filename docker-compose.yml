@@ -39,6 +39,7 @@ services:
       NODE_ENV: production
       PORT: 4000
       DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD:-CHANGE_ME_DB_PASSWORD}@postgres:5432/worexa_hrms?schema=public
+      DIRECT_URL: postgresql://postgres:${POSTGRES_PASSWORD:-CHANGE_ME_DB_PASSWORD}@postgres:5432/worexa_hrms?schema=public
       REDIS_URL: redis://redis:6379
       JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:-CHANGE_ME_JWT_ACCESS_SECRET}
       JWT_ACCESS_EXPIRES_IN: 1d
