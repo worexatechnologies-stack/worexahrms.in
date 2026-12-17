@@ -1,14 +1,18 @@
+function parseCalendarDateUtc(dateStr: string): Date {
+  return new Date(`${String(dateStr).slice(0, 10)}T00:00:00.000Z`);
+}
+
 export function isScheduledOffDay(
   dateStr: string,
   holidayDates: ReadonlySet<string>,
   bypassSaturdayRule: boolean,
 ): boolean {
   if (holidayDates.has(dateStr)) return true;
-  const dt = new Date(`${dateStr}T00:00:00+05:30`);
-  const dow = dt.getDay(); // 0 = Sun, 6 = Sat
+  const dt = parseCalendarDateUtc(dateStr);
+  const dow = dt.getUTCDay(); // 0 = Sun, 6 = Sat
   if (dow === 0) return true;
   if (!bypassSaturdayRule && dow === 6) {
-    const nth = Math.floor((dt.getDate() - 1) / 7) + 1;
+    const nth = Math.floor((dt.getUTCDate() - 1) / 7) + 1;
     if (nth === 1 || nth === 2 || nth === 5) return true;
   }
   return false;
@@ -21,13 +25,15 @@ export function getOffDayLabel(
 ): string {
   const hName = holidayMap.get(dateStr);
   if (hName) return `Holiday: ${hName}`;
-  const dt = new Date(`${dateStr}T00:00:00+05:30`);
-  const dow = dt.getDay();
+  const dt = parseCalendarDateUtc(dateStr);
+  const dow = dt.getUTCDay();
   if (dow === 0) return 'Sunday';
   if (!bypassSaturdayRule && dow === 6) {
-    const nth = Math.floor((dt.getDate() - 1) / 7) + 1;
-    const ord = nth === 1 ? '1st' : nth === 2 ? '2nd' : '5th';
-    return `${ord} Saturday (Week Off)`;
+    const nth = Math.floor((dt.getUTCDate() - 1) / 7) + 1;
+    if (nth === 1 || nth === 2 || nth === 5) {
+      const ord = nth === 1 ? '1st' : nth === 2 ? '2nd' : '5th';
+      return `${ord} Saturday (Week Off)`;
+    }
   }
   return '';
 }
