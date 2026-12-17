@@ -449,6 +449,7 @@ async function main() {
       // G) Attendance Records (Deduplicated safely on (companyId, employeeId, date))
       const mongoAtt = await db.collection('attendance').find({}).toArray();
       const attIdMap = new Map<string, string>();
+      const attLidToKey = new Map<string, string>();
       const attKeyMap = new Map<string, string>(); // `${empUuid}:${dateIso}` -> attUuid
       const attRowsByKey = new Map<string, any>();
       let attSkipped = 0;
@@ -464,6 +465,7 @@ async function main() {
         const lid = mongoIdStr(a._id);
         const uuid = deterministicUuid(sourceDb, 'attendance', lid);
         attIdMap.set(lid, uuid);
+        attLidToKey.set(lid, uniqueKey);
         idMapRows.push({ sourceDb, collectionName: 'attendance', legacyId: lid, targetUuid: uuid });
 
         if (!attRowsByKey.has(uniqueKey)) {
@@ -552,6 +554,25 @@ async function main() {
         const r = await prisma.attendanceRecord.createMany({ data: c, skipDuplicates: true });
         return r.count;
       });
+      if (!DRY_RUN) {
+        // Reconcile against already-persisted PostgreSQL rows (e.g. matching (companyId, employeeId, date)
+        // created outside this script) so child break_sessions/break_requests never hit FK violations.
+        const persistedAtts = await prisma.attendanceRecord.findMany({
+          where: { companyId },
+          select: { id: true, employeeId: true, date: true },
+        });
+        const actualKeyToId = new Map<string, string>();
+        for (const pa of persistedAtts) {
+          actualKeyToId.set(`${pa.employeeId}:${pa.date.toISOString().slice(0, 10)}`, pa.id);
+        }
+        for (const [k, actualId] of actualKeyToId.entries()) {
+          attKeyMap.set(k, actualId);
+        }
+        for (const [lid, key] of attLidToKey.entries()) {
+          const actualId = actualKeyToId.get(key);
+          if (actualId) attIdMap.set(lid, actualId);
+        }
+      }
       tenantStats.attendance = { source: mongoAtt.length, prepared: attRows.length, inserted: insAtt, skipped: attSkipped };
 
       // H) Break Sessions
@@ -722,6 +743,7 @@ async function main() {
       // L) Payroll & Payslips
       const mongoPayroll = await db.collection('payroll').find({}).toArray();
       const payrollIdMap = new Map<string, string>();
+      const payrollLidToKey = new Map<string, string>();
       const payrollRowsByKey = new Map<string, any>();
       let payrollSkipped = 0;
       for (const p of mongoPayroll) {
@@ -736,6 +758,7 @@ async function main() {
         const uuid = deterministicUuid(sourceDb, 'payroll', lid);
         const key = `${empUuid}:${year}:${month}`;
         payrollIdMap.set(lid, uuid);
+        payrollLidToKey.set(lid, key);
         idMapRows.push({ sourceDb, collectionName: 'payroll', legacyId: lid, targetUuid: uuid });
         if (!payrollRowsByKey.has(key)) {
           payrollRowsByKey.set(key, {
@@ -760,6 +783,20 @@ async function main() {
         const r = await prisma.payroll.createMany({ data: c, skipDuplicates: true });
         return r.count;
       });
+      if (!DRY_RUN) {
+        const persistedPayrolls = await prisma.payroll.findMany({
+          where: { companyId },
+          select: { id: true, employeeId: true, year: true, month: true },
+        });
+        const actualPayrollKeyToId = new Map<string, string>();
+        for (const pp of persistedPayrolls) {
+          actualPayrollKeyToId.set(`${pp.employeeId}:${pp.year}:${pp.month}`, pp.id);
+        }
+        for (const [lid, key] of payrollLidToKey.entries()) {
+          const actualId = actualPayrollKeyToId.get(key);
+          if (actualId) payrollIdMap.set(lid, actualId);
+        }
+      }
       tenantStats.payroll = { source: mongoPayroll.length, prepared: payrollRows.length, inserted: insPayroll, skipped: payrollSkipped };
 
       const mongoPayslips = await db.collection('payslips').find({}).toArray();

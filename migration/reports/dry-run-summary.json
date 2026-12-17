@@ -1,6 +1,6 @@
 {
   "mode": "dry-run",
-  "startedAt": "2026-12-03T09:57:39.471Z",
+  "startedAt": "2026-12-17T08:46:44.136Z",
   "tenants": {
     "hrms": {
       "users": {
@@ -14,9 +14,9 @@
         "inserted": 8
       },
       "employees": {
-        "source": 29,
-        "prepared": 29,
-        "inserted": 29
+        "source": 30,
+        "prepared": 30,
+        "inserted": 30
       },
       "teams": {
         "source": 4,
@@ -36,21 +36,21 @@
         "skipped": 0
       },
       "attendance": {
-        "source": 3421,
-        "prepared": 2720,
-        "inserted": 2720,
+        "source": 3657,
+        "prepared": 2956,
+        "inserted": 2956,
         "skipped": 701
       },
       "break_sessions": {
-        "source": 4800,
-        "prepared": 4032,
-        "inserted": 4032,
+        "source": 5182,
+        "prepared": 4414,
+        "inserted": 4414,
         "skipped": 768
       },
       "break_requests": {
-        "source": 1634,
-        "prepared": 1321,
-        "inserted": 1321,
+        "source": 1745,
+        "prepared": 1432,
+        "inserted": 1432,
         "skipped": 313
       },
       "leaves": {
@@ -78,9 +78,9 @@
         "skipped": 19
       },
       "notifications": {
-        "source": 8679,
-        "prepared": 8679,
-        "inserted": 8679
+        "source": 7024,
+        "prepared": 7024,
+        "inserted": 7024
       },
       "settings": {
         "source": 13,
@@ -147,9 +147,9 @@
         "skipped": 0
       },
       "attendance": {
-        "source": 71,
-        "prepared": 70,
-        "inserted": 70,
+        "source": 86,
+        "prepared": 85,
+        "inserted": 85,
         "skipped": 1
       },
       "break_sessions": {
@@ -189,9 +189,9 @@
         "skipped": 0
       },
       "notifications": {
-        "source": 127,
-        "prepared": 127,
-        "inserted": 127
+        "source": 161,
+        "prepared": 161,
+        "inserted": 161
       },
       "settings": {
         "source": 12,
@@ -205,5 +205,5 @@
       }
     }
   },
-  "completedAt": "2026-12-03T09:57:42.221Z"
+  "completedAt": "2026-12-17T08:46:46.711Z"
 }
