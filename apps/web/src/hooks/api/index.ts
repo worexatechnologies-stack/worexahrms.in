@@ -373,6 +373,18 @@ export const useDecideLateCheckinMutation = createApiMutation<
   invalidateTags: ['Attendance', 'Dashboard', 'Notification'],
 });
 
+export const useResetLateCheckinTokensMutation = createApiMutation<
+  { employee_id?: string } | void,
+  any
+>({
+  buildRequest: (body) => ({
+    url: '/attendance/reset-late-checkin-tokens',
+    method: 'POST',
+    data: body && typeof body === 'object' ? body : {},
+  }),
+  invalidateTags: ['Attendance', 'Dashboard', 'Notification'],
+});
+
 export const useManualCreateAttendanceMutation = createApiMutation<any, any>({
   buildRequest: (data) => ({ url: '/attendance', method: 'POST', data }),
   invalidateTags: ['Attendance', 'Dashboard', 'AttendanceSheet'],

@@ -1668,4 +1668,72 @@ export class AttendanceBreaksService {
       this.redis?.invalidateCompanyDashboard(user.companyId),
     ]);
   }
+
+  async resetLateCheckinTokens(
+    user: AuthenticatedUser,
+    employeeId?: string,
+  ): Promise<{ reset_count: number; scope: 'all' | 'employee'; employee_id: string | null }> {
+    const trimmedEmployeeId = employeeId?.trim();
+    let resolvedEmployeeId: string | null = null;
+
+    if (trimmedEmployeeId) {
+      const emp = await this.prisma.employee.findFirst({
+        where: isUuid(trimmedEmployeeId)
+          ? { id: trimmedEmployeeId, companyId: user.companyId }
+          : { employeeCode: trimmedEmployeeId, companyId: user.companyId },
+        select: { id: true },
+      });
+      if (!emp) {
+        throw new NotFoundException('Employee not found.');
+      }
+      resolvedEmployeeId = emp.id;
+    }
+
+    const clockInApprovalEventTypes = [
+      'attendance_approval.created',
+      'late_checkin_approval',
+      'attendance_approval.approved',
+      'attendance_approval.rejected',
+    ];
+
+    const deleted = await this.prisma.notification.deleteMany({
+      where: {
+        companyId: user.companyId,
+        eventType: { in: clockInApprovalEventTypes },
+        ...(resolvedEmployeeId
+          ? {
+              OR: [
+                { sourceEmployeeId: resolvedEmployeeId },
+                { userId: resolvedEmployeeId },
+                { recipientId: resolvedEmployeeId },
+              ],
+            }
+          : {}),
+      },
+    });
+
+    await Promise.all([
+      this.audit.log({
+        companyId: user.companyId,
+        actorId: user.id,
+        actorRole: user.role,
+        action: 'attendance.late_checkin_tokens_reset',
+        entityType: resolvedEmployeeId ? 'employee' : 'company',
+        entityId: resolvedEmployeeId || user.companyId,
+        details: {
+          scope: resolvedEmployeeId ? 'employee' : 'all',
+          employee_id: resolvedEmployeeId,
+          deleted_notifications: deleted.count,
+        },
+      }),
+      this.redis?.delByPrefix(`notif:sum:${user.companyId}:`),
+      this.redis?.invalidateCompanyDashboard(user.companyId),
+    ]);
+
+    return {
+      reset_count: deleted.count,
+      scope: resolvedEmployeeId ? 'employee' : 'all',
+      employee_id: resolvedEmployeeId,
+    };
+  }
 }

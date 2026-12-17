@@ -45,6 +45,8 @@ interface ApprovalsCommandCenterProps {
   onDecideLate: (item: any, status: 'approve' | 'reject') => void;
   onDecideBreak: (item: any, status: 'approve' | 'reject') => void;
   onApproveAll: () => void;
+  onResetLateTokens?: () => void;
+  resettingLateTokens?: boolean;
 }
 
 function fmtDateTimeSafe(value?: string | null): string {
@@ -95,6 +97,8 @@ function ApprovalsCommandCenter({
   onDecideLate,
   onDecideBreak,
   onApproveAll,
+  onResetLateTokens,
+  resettingLateTokens = false,
 }: ApprovalsCommandCenterProps) {
   const [openApproval, setOpenApproval] = useState<ApprovalChannelKey | null>(null);
   const [failedAvatars, setFailedAvatars] = useState<Record<string, boolean>>({});
@@ -622,6 +626,22 @@ function ApprovalsCommandCenter({
               </div>
             </div>
             <div className="approvals-expansion-controls">
+              {activeApprovalType.key === 'late' && onResetLateTokens && (
+                <button
+                  type="button"
+                  className="approvals-direct-page-btn"
+                  disabled={resettingLateTokens || Boolean(busyId) || approveAllBusy}
+                  onClick={onResetLateTokens}
+                  title="Reset monthly clock-in approval quotas and clear pending clock-in approval notifications for all employees"
+                >
+                  {resettingLateTokens ? (
+                    <Loader2 size={13} className="spin" />
+                  ) : (
+                    <RefreshCw size={13} />
+                  )}
+                  {resettingLateTokens ? 'Resetting Tokens...' : 'Reset All Clock-In Tokens'}
+                </button>
+              )}
               <button
                 type="button"
                 className="approvals-direct-page-btn"

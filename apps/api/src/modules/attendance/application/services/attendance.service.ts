@@ -125,6 +125,10 @@ export class AttendanceService {
     return this.breaksService.decideLateCheckin(user, notificationId, approve);
   }
 
+  resetLateCheckinTokens(user: AuthenticatedUser, employeeId?: string) {
+    return this.breaksService.resetLateCheckinTokens(user, employeeId);
+  }
+
   approveBreak(
     user: AuthenticatedUser,
     body: {

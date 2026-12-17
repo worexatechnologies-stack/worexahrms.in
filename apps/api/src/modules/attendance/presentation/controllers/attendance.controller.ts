@@ -27,6 +27,7 @@ import {
   RejectBreakDto,
   RequestBreakDto,
   RequestEarlyCheckoutDto,
+  ResetLateCheckinTokensDto,
   StartBreakDto,
   UpdateAttendanceSettingsDto,
   UpdateDailyTaskDto,
@@ -256,6 +257,24 @@ export class AttendanceController {
   ) {
     await this.attendanceService.decideLateCheckin(user, body.notification_id, false);
     return ok(null, 'Late check-in rejected.');
+  }
+
+  @Post('reset-late-checkin-tokens')
+  @Roles('hr')
+  async resetLateCheckinTokens(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() body: ResetLateCheckinTokensDto,
+  ) {
+    const result = await this.attendanceService.resetLateCheckinTokens(
+      user,
+      body?.employee_id,
+    );
+    return ok(
+      result,
+      result.scope === 'employee'
+        ? 'Employee clock-in approval tokens reset.'
+        : 'All clock-in approval tokens reset.',
+    );
   }
 
   @Post('approve-break')

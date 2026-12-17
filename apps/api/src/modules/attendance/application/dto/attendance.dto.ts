@@ -165,6 +165,14 @@ export class LateCheckinDecisionDto {
   notification_id!: string;
 }
 
+export class ResetLateCheckinTokensDto {
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  employee_id?: string;
+}
+
 export class ApproveBreakDto {
   @ApiProperty()
   @IsString()

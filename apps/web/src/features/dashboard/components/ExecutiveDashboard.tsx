@@ -11,6 +11,7 @@ import {
   useDecideWFHRequestMutation,
   useDecideBreakMutation,
   useDecideLateCheckinMutation,
+  useResetLateCheckinTokensMutation,
 } from '@/hooks/api'
 import { useVisibilityPolling } from '@/hooks/useVisibilityPolling'
 import TechFloorMonitor from '@/features/dashboard/components/TechFloorMonitor'
@@ -332,6 +333,7 @@ export default function ExecutiveDashboard() {
   const [decideWfh] = useDecideWFHRequestMutation()
   const [decideBreak] = useDecideBreakMutation()
   const [decideLate] = useDecideLateCheckinMutation()
+  const [resetLateTokens, { isLoading: resettingLateTokens }] = useResetLateCheckinTokensMutation()
   const [busyId, setBusyId] = useState<any>(null)
   const [actionError, setActionError] = useState('')
 
@@ -392,6 +394,22 @@ export default function ExecutiveDashboard() {
       () => decideLate({ action: status, notificationId: request.id }).unwrap(),
       `Late check-in ${status === 'approve' ? 'approved' : 'rejected'}.`,
     )
+
+  const handleResetLateTokens = () => {
+    if (busyId || approveAllBusy || resettingLateTokens) return
+    if (
+      !window.confirm(
+        'Reset clock-in approval tokens for ALL employees?\n\nThis clears all clock-in approval notifications and restores the monthly 3/3 clock-in approval quota for every employee without affecting today\'s punches or live timers.'
+      )
+    ) {
+      return
+    }
+    return wrap(
+      'late:reset-all-tokens',
+      () => resetLateTokens({}).unwrap(),
+      'All employee clock-in approval tokens have been reset.',
+    )
+  }
 
   /* ── Unified Approvals Center ── */
   const [approveAllBusy, setApproveAllBusy] = useState(false)
@@ -582,6 +600,8 @@ export default function ExecutiveDashboard() {
         onDecideLate={handleDecideLate}
         onDecideBreak={handleDecideBreak}
         onApproveAll={handleApproveAll}
+        onResetLateTokens={isHr ? handleResetLateTokens : undefined}
+        resettingLateTokens={resettingLateTokens}
       />
 
       {/* ── 4. REAL-TIME TECH FLEET & FLOOR RADAR ── */}

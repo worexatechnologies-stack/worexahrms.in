@@ -29,6 +29,7 @@ describe('AttendanceBreaksService Approvals & Sync', () => {
       notification: {
         findFirst: jest.fn(),
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+        deleteMany: jest.fn().mockResolvedValue({ count: 0 }),
       },
       employee: {
         findFirst: jest.fn().mockResolvedValue({ id: 'emp-1', name: 'Alice', status: 'active' }),
@@ -348,5 +349,85 @@ describe('AttendanceBreaksService Approvals & Sync', () => {
     } finally {
       jest.useRealTimers();
     }
+  });
+
+  it('resets clock-in approval tokens company-wide and invalidates caches', async () => {
+    prisma.notification.deleteMany.mockResolvedValue({ count: 14 });
+
+    const res = await service.resetLateCheckinTokens(hrUser);
+
+    expect(res).toEqual({
+      reset_count: 14,
+      scope: 'all',
+      employee_id: null,
+    });
+    expect(prisma.notification.deleteMany).toHaveBeenCalledWith({
+      where: {
+        companyId: 'comp-1',
+        eventType: {
+          in: [
+            'attendance_approval.created',
+            'late_checkin_approval',
+            'attendance_approval.approved',
+            'attendance_approval.rejected',
+          ],
+        },
+      },
+    });
+    expect(audit.log).toHaveBeenCalledWith(
+      expect.objectContaining({
+        companyId: 'comp-1',
+        actorId: 'hr-1',
+        action: 'attendance.late_checkin_tokens_reset',
+        entityType: 'company',
+        entityId: 'comp-1',
+        details: { scope: 'all', employee_id: null, deleted_notifications: 14 },
+      }),
+    );
+    expect(redis.delByPrefix).toHaveBeenCalledWith('notif:sum:comp-1:');
+    expect(redis.invalidateCompanyDashboard).toHaveBeenCalledWith('comp-1');
+  });
+
+  it('resets clock-in approval tokens for a specific employee and rejects unknown employees', async () => {
+    prisma.employee.findFirst.mockResolvedValueOnce({ id: 'emp-uuid-9' });
+    prisma.notification.deleteMany.mockResolvedValueOnce({ count: 3 });
+
+    const res = await service.resetLateCheckinTokens(hrUser, 'EMP009');
+
+    expect(res).toEqual({
+      reset_count: 3,
+      scope: 'employee',
+      employee_id: 'emp-uuid-9',
+    });
+    expect(prisma.notification.deleteMany).toHaveBeenCalledWith({
+      where: {
+        companyId: 'comp-1',
+        eventType: {
+          in: [
+            'attendance_approval.created',
+            'late_checkin_approval',
+            'attendance_approval.approved',
+            'attendance_approval.rejected',
+          ],
+        },
+        OR: [
+          { sourceEmployeeId: 'emp-uuid-9' },
+          { userId: 'emp-uuid-9' },
+          { recipientId: 'emp-uuid-9' },
+        ],
+      },
+    });
+    expect(audit.log).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: 'attendance.late_checkin_tokens_reset',
+        entityType: 'employee',
+        entityId: 'emp-uuid-9',
+      }),
+    );
+
+    prisma.employee.findFirst.mockResolvedValueOnce(null);
+    await expect(service.resetLateCheckinTokens(hrUser, 'UNKNOWN')).rejects.toThrow(
+      'Employee not found.',
+    );
   });
 });

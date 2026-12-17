@@ -31,6 +31,7 @@ describe('AttendanceController HTTP surface', () => {
       'request-early-checkout',
       'approve-late-checkin',
       'reject-late-checkin',
+      'reset-late-checkin-tokens',
     ]) {
       expect(registeredPaths).toContain(activeRoute);
     }
