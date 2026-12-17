@@ -1,0 +1,62 @@
+name: Test Suite
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  unit-and-e2e:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres_ci_password
+          POSTGRES_DB: worexa_hrms
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U postgres -d worexa_hrms"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd="redis-cli ping"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
+    env:
+      NODE_ENV: test
+      DATABASE_URL: postgresql://postgres:postgres_ci_password@127.0.0.1:5432/worexa_hrms?schema=public
+      DIRECT_URL: postgresql://postgres:postgres_ci_password@127.0.0.1:5432/worexa_hrms?schema=public
+      REDIS_URL: redis://127.0.0.1:6379
+      JWT_ACCESS_SECRET: ci_test_only_access_secret_64_chars_minimum_length_worexa_hrms_2026
+      ALLOWED_ORIGINS: http://localhost:3000
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Generate Prisma client
+        run: npx prisma generate --schema=apps/api/prisma/schema.prisma
+      - name: Apply Prisma migrations to CI Postgres
+        run: npx prisma migrate deploy --schema=apps/api/prisma/schema.prisma
+      - name: Build shared workspace packages
+        run: npm run build --workspace=@hrms/shared-types --workspace=@hrms/api-contracts --workspace=@hrms/validation --workspace=@hrms/shared-utils --workspace=@hrms/shared
+      - name: Run API unit & HTTP E2E tests
+        run: npm run test --workspace=@hrms/api

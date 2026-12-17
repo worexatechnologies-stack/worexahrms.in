@@ -1,0 +1,42 @@
+{
+  "backupDir": "2026-12-03T09-57-35-175Z",
+  "database": "worexa_hrms_typeorm",
+  "tenants": {
+    "hrms": {
+      "users": 1,
+      "departments": 8,
+      "employees": 29,
+      "teams": 4,
+      "wfh_requests": 12,
+      "wfh_status_updates": 69,
+      "attendance_records": 2720,
+      "break_sessions": 4032,
+      "break_requests": 1321,
+      "leaves": 5,
+      "holidays": 44,
+      "payrolls": 71,
+      "payslips": 71,
+      "notifications": 8679,
+      "company_settings": 2,
+      "login_attempts": 0
+    },
+    "hrms_viyana": {
+      "users": 1,
+      "departments": 0,
+      "employees": 6,
+      "teams": 0,
+      "wfh_requests": 0,
+      "wfh_status_updates": 0,
+      "attendance_records": 70,
+      "break_sessions": 0,
+      "break_requests": 0,
+      "leaves": 0,
+      "holidays": 0,
+      "payrolls": 0,
+      "payslips": 0,
+      "notifications": 127,
+      "company_settings": 2,
+      "login_attempts": 2
+    }
+  }
+}

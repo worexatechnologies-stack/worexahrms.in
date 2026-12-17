@@ -1,0 +1,209 @@
+{
+  "mode": "dry-run",
+  "startedAt": "2026-12-03T09:57:39.471Z",
+  "tenants": {
+    "hrms": {
+      "users": {
+        "source": 1,
+        "prepared": 1,
+        "inserted": 1
+      },
+      "departments": {
+        "source": 8,
+        "prepared": 8,
+        "inserted": 8
+      },
+      "employees": {
+        "source": 29,
+        "prepared": 29,
+        "inserted": 29
+      },
+      "teams": {
+        "source": 4,
+        "prepared": 4,
+        "inserted": 4
+      },
+      "wfh": {
+        "source": 14,
+        "prepared": 12,
+        "inserted": 12,
+        "skipped": 2
+      },
+      "wfh_status_updates": {
+        "source": 69,
+        "prepared": 69,
+        "inserted": 69,
+        "skipped": 0
+      },
+      "attendance": {
+        "source": 3421,
+        "prepared": 2720,
+        "inserted": 2720,
+        "skipped": 701
+      },
+      "break_sessions": {
+        "source": 4800,
+        "prepared": 4032,
+        "inserted": 4032,
+        "skipped": 768
+      },
+      "break_requests": {
+        "source": 1634,
+        "prepared": 1321,
+        "inserted": 1321,
+        "skipped": 313
+      },
+      "leaves": {
+        "source": 9,
+        "prepared": 5,
+        "inserted": 5,
+        "skipped": 4
+      },
+      "holidays": {
+        "source": 44,
+        "prepared": 44,
+        "inserted": 44,
+        "skipped": 0
+      },
+      "payroll": {
+        "source": 90,
+        "prepared": 71,
+        "inserted": 71,
+        "skipped": 19
+      },
+      "payslips": {
+        "source": 90,
+        "prepared": 71,
+        "inserted": 71,
+        "skipped": 19
+      },
+      "notifications": {
+        "source": 8679,
+        "prepared": 8679,
+        "inserted": 8679
+      },
+      "settings": {
+        "source": 13,
+        "prepared": 2,
+        "inserted": 2
+      },
+      "login_attempts": {
+        "source": 0,
+        "prepared": 0,
+        "inserted": 0
+      },
+      "chat_rooms": {
+        "source": 16,
+        "prepared": 16,
+        "inserted": 16
+      },
+      "chat_messages": {
+        "source": 4,
+        "prepared": 4,
+        "inserted": 4
+      },
+      "chat_room_reads": {
+        "source": 32,
+        "prepared": 32,
+        "inserted": 32
+      },
+      "team_chat_messages": {
+        "source": 35,
+        "prepared": 35,
+        "inserted": 35
+      }
+    },
+    "hrms_viyana": {
+      "users": {
+        "source": 1,
+        "prepared": 1,
+        "inserted": 1
+      },
+      "departments": {
+        "source": 0,
+        "prepared": 0,
+        "inserted": 0
+      },
+      "employees": {
+        "source": 6,
+        "prepared": 6,
+        "inserted": 6
+      },
+      "teams": {
+        "source": 0,
+        "prepared": 0,
+        "inserted": 0
+      },
+      "wfh": {
+        "source": 0,
+        "prepared": 0,
+        "inserted": 0,
+        "skipped": 0
+      },
+      "wfh_status_updates": {
+        "source": 0,
+        "prepared": 0,
+        "inserted": 0,
+        "skipped": 0
+      },
+      "attendance": {
+        "source": 71,
+        "prepared": 70,
+        "inserted": 70,
+        "skipped": 1
+      },
+      "break_sessions": {
+        "source": 0,
+        "prepared": 0,
+        "inserted": 0,
+        "skipped": 0
+      },
+      "break_requests": {
+        "source": 0,
+        "prepared": 0,
+        "inserted": 0,
+        "skipped": 0
+      },
+      "leaves": {
+        "source": 0,
+        "prepared": 0,
+        "inserted": 0,
+        "skipped": 0
+      },
+      "holidays": {
+        "source": 0,
+        "prepared": 0,
+        "inserted": 0,
+        "skipped": 0
+      },
+      "payroll": {
+        "source": 0,
+        "prepared": 0,
+        "inserted": 0,
+        "skipped": 0
+      },
+      "payslips": {
+        "source": 0,
+        "prepared": 0,
+        "inserted": 0,
+        "skipped": 0
+      },
+      "notifications": {
+        "source": 127,
+        "prepared": 127,
+        "inserted": 127
+      },
+      "settings": {
+        "source": 12,
+        "prepared": 2,
+        "inserted": 2
+      },
+      "login_attempts": {
+        "source": 2,
+        "prepared": 2,
+        "inserted": 2
+      }
+    }
+  },
+  "completedAt": "2026-12-03T09:57:42.221Z"
+}

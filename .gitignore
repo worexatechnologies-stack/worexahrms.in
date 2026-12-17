@@ -1,0 +1,16 @@
+node_modules/
+dist/
+.next/
+out/
+coverage/
+.env
+.env.local
+.env.*.local
+apps/api/.env
+apps/web/.env.local
+migration/backups/
+migration/exports/
+apps/api/storage/
+storage/
+*.log
+.DS_Store

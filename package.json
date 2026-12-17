@@ -1,0 +1,33 @@
+{
+  "name": "worexa-hrms",
+  "version": "2.0.0",
+  "private": true,
+  "workspaces": [
+    "packages/*",
+    "apps/*",
+    "migration"
+  ],
+  "scripts": {
+    "dev": "concurrently -n api,web -c blue,green \"npm run dev --workspace=@hrms/api\" \"npm run dev --workspace=@hrms/web\"",
+    "dev:api": "npm run dev --workspace=@hrms/api",
+    "dev:web": "npm run dev --workspace=@hrms/web",
+    "build": "npm run build --workspace=@hrms/shared-types && npm run build --workspace=@hrms/api-contracts && npm run build --workspace=@hrms/validation && npm run build --workspace=@hrms/shared-utils && npm run build --workspace=@hrms/shared && npm run build --workspace=@hrms/api && npm run build --workspace=@hrms/web",
+    "test": "npm run test --workspace=@hrms/api",
+    "test:e2e": "node tests/e2e/hrms.e2e.mjs",
+    "audit:arch": "node scripts/audit-architecture.mjs",
+    "audit:perf": "node scripts/audit-performance.mjs",
+    "verify:all": "node scripts/verify-build.mjs",
+    "prisma:generate": "npm run prisma:generate --workspace=@hrms/api",
+    "prisma:migrate": "npm run prisma:migrate --workspace=@hrms/api",
+    "prisma:deploy": "npm run prisma:deploy --workspace=@hrms/api",
+    "prisma:seed": "npm run prisma:seed --workspace=@hrms/api",
+    "migrate:dry-run": "npm run migrate:dry-run --workspace=@hrms/migration",
+    "migrate:run": "npm run migrate:run --workspace=@hrms/migration",
+    "migrate:validate": "npm run migrate:validate --workspace=@hrms/migration",
+    "migrate:backup-to-typeorm": "npm run migrate:backup-to-typeorm --workspace=@hrms/migration"
+  },
+  "devDependencies": {
+    "concurrently": "^9.2.1",
+    "playwright": "^1.65.2"
+  }
+}

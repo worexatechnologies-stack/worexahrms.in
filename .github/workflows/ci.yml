@@ -1,0 +1,38 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-audit:
+    runs-on: ubuntu-latest
+    env:
+      NEXT_PUBLIC_API_URL: /api/v1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Generate Prisma client
+        run: npx prisma generate --schema=apps/api/prisma/schema.prisma
+      - name: Build packages, API, and Web
+        run: npm run build
+      - name: Typecheck Web
+        run: npm run typecheck --workspace=@hrms/web
+      - name: Architecture & dependency boundary audit
+        run: node scripts/audit-architecture.mjs
+      - name: Performance budget audit
+        run: node scripts/audit-performance.mjs
+      - name: Validate Docker Compose config
+        run: docker compose config --quiet

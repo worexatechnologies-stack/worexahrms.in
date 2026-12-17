@@ -1,0 +1,25 @@
+{
+  "name": "@hrms/migration",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "migrate:backup": "tsx mongo-backup/backup-mongo.ts",
+    "migrate:dry-run": "tsx import/migrate-mongo-to-postgres.ts --dry-run",
+    "migrate:run": "tsx import/migrate-mongo-to-postgres.ts",
+    "migrate:validate": "tsx reconciliation/validate-migration.ts",
+    "migrate:backup-to-typeorm:dry-run": "ts-node -P ../apps/api/tsconfig.json import/import-backup-to-typeorm.ts --dry-run",
+    "migrate:backup-to-typeorm": "ts-node -P ../apps/api/tsconfig.json import/import-backup-to-typeorm.ts"
+  },
+  "dependencies": {
+    "@prisma/client": "6.19.3",
+    "bson": "^6.10.3",
+    "dotenv": "^16.4.7",
+    "mongodb": "^7.4.0",
+    "typeorm": "^0.3.20"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "tsx": "^4.19.3",
+    "typescript": "^5.8.3"
+  }
+}

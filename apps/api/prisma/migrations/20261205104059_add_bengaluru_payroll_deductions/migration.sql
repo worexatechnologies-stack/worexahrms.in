@@ -1,0 +1,9 @@
+-- AlterTable
+ALTER TABLE "payrolls" ADD COLUMN     "epf_deduction" DECIMAL(12,2) NOT NULL DEFAULT 0,
+ADD COLUMN     "esic_deduction" DECIMAL(12,2) NOT NULL DEFAULT 0,
+ADD COLUMN     "lop_days" DECIMAL(6,2) NOT NULL DEFAULT 0,
+ADD COLUMN     "lop_deduction" DECIMAL(12,2) NOT NULL DEFAULT 0,
+ADD COLUMN     "lwf_deduction" DECIMAL(12,2) NOT NULL DEFAULT 0,
+ADD COLUMN     "other_deductions" DECIMAL(12,2) NOT NULL DEFAULT 0,
+ADD COLUMN     "pt_deduction" DECIMAL(12,2) NOT NULL DEFAULT 0,
+ADD COLUMN     "tds_deduction" DECIMAL(12,2) NOT NULL DEFAULT 0;

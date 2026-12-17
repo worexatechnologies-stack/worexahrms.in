@@ -1,0 +1,1093 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+// ============================================================================
+// TENANCY & IDENTITY
+// ============================================================================
+
+model Company {
+  id            String   @id @default(uuid()) @db.Uuid
+  legacyMongoId String?  @unique @map("legacy_mongo_id") @db.VarChar(24)
+  name          String   @db.VarChar(150)
+  slug          String   @unique @db.VarChar(80)
+  dbName        String   @unique @map("db_name") @db.VarChar(80)
+  active        Boolean  @default(true)
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  users                 User[]
+  employees             Employee[]
+  departments           Department[]
+  teams                 Team[]
+  attendanceRecords     AttendanceRecord[]
+  breakSessions         BreakSession[]
+  breakRequests         BreakRequest[]
+  leaves                Leave[]
+  wfhRequests           WfhRequest[]
+  wfhStatusUpdates      WfhStatusUpdate[]
+  wfhSleepRequests      WfhSleepRequest[]
+  holidays              Holiday[]
+  payrolls              Payroll[]
+  payslips              Payslip[]
+  notifications         Notification[]
+  settings              CompanySetting[]
+  loginAttempts         LoginAttempt[]
+  deviceTokens          DeviceToken[]
+  backgroundJobs        BackgroundJob[]
+  jobPostings           JobPosting[]
+  applicants            Applicant[]
+  goals                 Goal[]
+  performanceReviews    PerformanceReview[]
+  helpdeskTickets       HelpdeskTicket[]
+  webauthnCredentials   WebAuthnCredential[]
+  webauthnChallenges    WebAuthnChallenge[]
+  passwordResetOtps     PasswordResetOtp[]
+  employeeOnboardings   EmployeeOnboarding[]
+  onboardingInvites     OnboardingInvite[]
+  hrLetters             HrLetter[]
+  dailyWorkTasks        DailyWorkTask[]
+  chatRooms             ChatRoom[]
+  chatMessages          ChatMessage[]
+  chatRoomReads         ChatRoomRead[]
+  teamChatMessages      TeamChatMessage[]
+  auditLogs             AuditLog[]
+
+  @@map("companies")
+}
+
+model User {
+  id               String    @id @default(uuid()) @db.Uuid
+  companyId        String    @map("company_id") @db.Uuid
+  legacyMongoId    String?   @map("legacy_mongo_id") @db.VarChar(24)
+  name             String    @db.VarChar(150)
+  email            String    @db.VarChar(190)
+  passwordHash     String    @map("password_hash") @db.VarChar(255)
+  role             String    @default("hr") @db.VarChar(30)
+  status           String    @default("active") @db.VarChar(30)
+  profileImage     String?   @map("profile_image") @db.Text
+  branch           String?   @db.VarChar(120)
+  department       String?   @db.VarChar(120)
+  designation      String?   @db.VarChar(120)
+  employeeCode     String?   @map("employee_code") @db.VarChar(60)
+  joiningDate      DateTime? @map("joining_date") @db.Date
+  phone            String?   @db.VarChar(50)
+  reportingManager String?   @map("reporting_manager") @db.VarChar(150)
+  soundEnabled     Boolean   @default(true) @map("sound_enabled")
+  voiceEnabled     Boolean   @default(true) @map("voice_enabled")
+  voiceVolume      Float     @default(0.8) @map("voice_volume")
+  selectedVoice    String?   @map("selected_voice") @db.VarChar(150)
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@unique([companyId, email])
+  @@index([email])
+  @@index([companyId, legacyMongoId])
+  @@map("users")
+}
+
+model Department {
+  id            String   @id @default(uuid()) @db.Uuid
+  companyId     String   @map("company_id") @db.Uuid
+  teamLeadId    String?  @map("team_lead_id") @db.Uuid
+  legacyMongoId String?  @map("legacy_mongo_id") @db.VarChar(24)
+  name          String   @db.VarChar(120)
+  description   String?  @db.Text
+  color         String   @default("#6366f1") @db.VarChar(30)
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  company        Company         @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  teamLead       Employee?       @relation("DepartmentTeamLead", fields: [teamLeadId], references: [id], onDelete: SetNull)
+  employees      Employee[]
+  teams          Team[]
+  dailyWorkTasks DailyWorkTask[]
+
+  @@unique([companyId, name])
+  @@index([companyId, teamLeadId])
+  @@index([companyId, legacyMongoId])
+  @@map("departments")
+}
+
+model Employee {
+  id                  String    @id @default(uuid()) @db.Uuid
+  companyId           String    @map("company_id") @db.Uuid
+  departmentId        String?   @map("department_id") @db.Uuid
+  legacyMongoId       String?   @map("legacy_mongo_id") @db.VarChar(24)
+  employeeCode        String    @map("employee_code") @db.VarChar(60)
+  name                String    @db.VarChar(150)
+  email               String    @db.VarChar(190)
+  phone               String?   @db.VarChar(50)
+  department          String?   @db.VarChar(120)
+  designation         String?   @db.VarChar(120)
+  branch              String?   @db.VarChar(120)
+  employmentType      String    @default("full_time") @map("employment_type") @db.VarChar(40)
+  basicSalary         Decimal   @default(0) @map("basic_salary") @db.Decimal(12, 2)
+  status              String    @default("active") @db.VarChar(30)
+  role                String    @default("employee") @db.VarChar(30)
+  passwordHash        String    @map("password_hash") @db.VarChar(255)
+  joiningDate         DateTime? @map("joining_date") @db.Date
+  dateOfBirth         DateTime? @map("date_of_birth") @db.Date
+  profileImage        String?   @map("profile_image") @db.Text
+  reportingManager    String?   @map("reporting_manager") @db.VarChar(150)
+  shift               String?   @db.VarChar(150)
+  isPaused            Boolean   @default(false) @map("is_paused")
+  soundEnabled        Boolean   @default(true) @map("sound_enabled")
+  voiceEnabled        Boolean   @default(true) @map("voice_enabled")
+  voiceVolume         Float     @default(0.8) @map("voice_volume")
+  selectedVoice       String?   @map("selected_voice") @db.VarChar(150)
+  personalProfile     Json?     @map("personal_profile")
+  emergencyContact    Json?     @map("emergency_contact")
+  employmentDetails   Json?     @map("employment_details")
+  compensationDetails Json?     @map("compensation_details")
+  itProfile           Json?     @map("it_profile")
+  createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  company                 Company             @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  dept                    Department?         @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  ledDepartments          Department[]        @relation("DepartmentTeamLead")
+  ledTeams                Team[]              @relation("TeamLead")
+  teamMemberships         TeamMember[]
+  attendanceRecords       AttendanceRecord[]
+  breakSessions           BreakSession[]
+  breakRequests           BreakRequest[]
+  leaves                  Leave[]
+  wfhRequests             WfhRequest[]
+  wfhStatusUpdates        WfhStatusUpdate[]
+  wfhSleepRequests        WfhSleepRequest[]
+  payrolls                Payroll[]
+  goals                   Goal[]
+  reviewsReceived         PerformanceReview[] @relation("ReviewSubject")
+  onboarding              EmployeeOnboarding?
+  hrLetters               HrLetter[]
+  dailyWorkTasks          DailyWorkTask[]     @relation("DailyWorkTaskAssignee")
+  assignedDailyWorkTasks  DailyWorkTask[]     @relation("DailyWorkTaskAssigner")
+  reviewedDailyWorkTasks  DailyWorkTask[]     @relation("DailyWorkTaskReviewer")
+
+  @@unique([companyId, employeeCode])
+  @@unique([companyId, email])
+  @@index([email])
+  @@index([companyId, status])
+  @@index([companyId, department, status])
+  @@index([companyId, branch, status])
+  @@index([companyId, legacyMongoId])
+  @@index([companyId, dateOfBirth])
+  @@map("employees")
+}
+
+model Team {
+  id            String   @id @default(uuid()) @db.Uuid
+  companyId     String   @map("company_id") @db.Uuid
+  departmentId  String?  @map("department_id") @db.Uuid
+  teamLeadId    String?  @map("team_lead_id") @db.Uuid
+  legacyMongoId String?  @map("legacy_mongo_id") @db.VarChar(24)
+  name          String   @db.VarChar(120)
+  description   String?  @db.Text
+  department    String?  @db.VarChar(120)
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  company  Company      @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  dept     Department?  @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  teamLead Employee?    @relation("TeamLead", fields: [teamLeadId], references: [id], onDelete: SetNull)
+  members  TeamMember[]
+
+  @@unique([companyId, name])
+  @@index([companyId, legacyMongoId])
+  @@map("teams")
+}
+
+model TeamMember {
+  teamId     String   @map("team_id") @db.Uuid
+  employeeId String   @map("employee_id") @db.Uuid
+  joinedAt   DateTime @default(now()) @map("joined_at") @db.Timestamptz(6)
+
+  team     Team     @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  employee Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  @@id([teamId, employeeId])
+  @@map("team_members")
+}
+
+// ============================================================================
+// ATTENDANCE, BREAKS & WFH
+// ============================================================================
+
+model WfhRequest {
+  id            String    @id @default(uuid()) @db.Uuid
+  companyId     String    @map("company_id") @db.Uuid
+  employeeId    String    @map("employee_id") @db.Uuid
+  legacyMongoId String?   @map("legacy_mongo_id") @db.VarChar(24)
+  startDate     DateTime  @map("start_date") @db.Date
+  endDate       DateTime  @map("end_date") @db.Date
+  reason        String    @db.Text
+  status        String    @default("pending") @db.VarChar(30)
+  decidedBy     String?   @map("decided_by") @db.VarChar(64)
+  decidedAt     DateTime? @map("decided_at") @db.Timestamptz(6)
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  company           Company            @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  employee          Employee           @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  attendanceRecords AttendanceRecord[]
+
+  @@index([companyId, status, createdAt(sort: Desc)])
+  @@index([companyId, employeeId, status, createdAt(sort: Desc)])
+  @@index([companyId, status, startDate, endDate])
+  @@index([companyId, legacyMongoId])
+  @@map("wfh_requests")
+}
+
+model AttendanceRecord {
+  id                             String    @id @default(uuid()) @db.Uuid
+  companyId                      String    @map("company_id") @db.Uuid
+  employeeId                     String    @map("employee_id") @db.Uuid
+  wfhRequestId                   String?   @map("wfh_request_id") @db.Uuid
+  legacyMongoId                  String?   @map("legacy_mongo_id") @db.VarChar(24)
+  date                           DateTime  @db.Date
+  checkIn                        String?   @map("check_in") @db.VarChar(16)
+  checkOut                       String?   @map("check_out") @db.VarChar(16)
+  status                         String    @default("present") @db.VarChar(30)
+  lateMinutes                    Int       @default(0) @map("late_minutes")
+  lunchLateMinutes               Int       @default(0) @map("lunch_late_minutes")
+  eveningLateMinutes             Int       @default(0) @map("evening_late_minutes")
+  totalBreakSeconds              Int       @default(0) @map("total_break_seconds")
+  breakStartTime                 String?   @map("break_start_time") @db.VarChar(16)
+  mode                           String    @default("office") @db.VarChar(20)
+  workMode                       String    @default("office") @map("work_mode") @db.VarChar(20)
+  source                         String?   @db.VarChar(30)
+  dailyTaskUpdate                String?   @map("daily_task_update") @db.Text
+  dailyTaskUpdatedAt             DateTime? @map("daily_task_updated_at") @db.Timestamptz(6)
+  taskStatus                     String?   @map("task_status") @db.VarChar(30)
+  activeActivityType             String    @default("working") @map("active_activity_type") @db.VarChar(30)
+  clockInAt                      DateTime? @map("clock_in_at") @db.Timestamptz(6)
+  checkoutAt                     DateTime? @map("checkout_at") @db.Timestamptz(6)
+  lastResumedAt                  DateTime? @map("last_resumed_at") @db.Timestamptz(6)
+  isCheckedIn                    Boolean   @default(true) @map("is_checked_in")
+  isCheckedOut                   Boolean   @default(false) @map("is_checked_out")
+  accumulatedWorkSeconds         Int       @default(0) @map("accumulated_work_seconds")
+  accumulatedMeetingSeconds      Int       @default(0) @map("accumulated_meeting_seconds")
+  accumulatedLunchSeconds        Int       @default(0) @map("accumulated_lunch_seconds")
+  accumulatedBreakSeconds        Int       @default(0) @map("accumulated_break_seconds")
+  accumulatedExtendedBreakSeconds Int      @default(0) @map("accumulated_extended_break_seconds")
+  wfhWorkingSeconds              Int       @default(0) @map("wfh_working_seconds")
+  officeWorkingSeconds           Int       @default(0) @map("office_working_seconds")
+  presencePauseSeconds           Int       @default(0) @map("presence_pause_seconds")
+  approvedLateBreakSeconds       Int       @default(0) @map("approved_late_break_seconds")
+  requiredWorkSeconds            Int       @default(28800) @map("required_work_seconds")
+  overtimeSeconds                Int       @default(0) @map("overtime_seconds")
+  overtimeHours                  String?   @map("overtime_hours") @db.VarChar(16)
+  workedSeconds                  Int       @default(0) @map("worked_seconds")
+  workingHours                   String?   @map("working_hours") @db.VarChar(16)
+  netWorkingHours                String?   @map("net_working_hours") @db.VarChar(16)
+  isPaused                       Boolean   @default(false) @map("is_paused")
+  hrTimerPaused                  Boolean   @default(false) @map("hr_timer_paused")
+  hrPauseStartedAt               DateTime? @map("hr_pause_started_at") @db.Timestamptz(6)
+  hrPauseReason                  String?   @map("hr_pause_reason") @db.VarChar(255)
+  hrPauseBy                      String?   @map("hr_pause_by") @db.VarChar(64)
+  hrPauseByName                  String?   @map("hr_pause_by_name") @db.VarChar(120)
+  pausedAt                       DateTime? @map("paused_at") @db.Timestamptz(6)
+  pausedBy                       String?   @map("paused_by") @db.VarChar(64)
+  pauseReason                    String?   @map("pause_reason") @db.VarChar(255)
+  resumedAt                      DateTime? @map("resumed_at") @db.Timestamptz(6)
+  resumedBy                      String?   @map("resumed_by") @db.VarChar(64)
+  hrForceStopped                 Boolean   @default(false) @map("hr_force_stopped")
+  hrForceStopReason              String?   @map("hr_force_stop_reason") @db.VarChar(255)
+  hrForceStopBy                  String?   @map("hr_force_stop_by") @db.VarChar(64)
+  hrForceStopAt                  DateTime? @map("hr_force_stop_at") @db.Timestamptz(6)
+  presenceResumeActivityType     String?   @map("presence_resume_activity_type") @db.VarChar(30)
+  activityPausedByMeeting        String?   @map("activity_paused_by_meeting") @db.VarChar(30)
+  meetingStartDuringBreakAt      DateTime? @map("meeting_start_during_break_at") @db.Timestamptz(6)
+  checkinLat                     Decimal?  @map("checkin_lat") @db.Decimal(10, 7)
+  checkinLng                     Decimal?  @map("checkin_lng") @db.Decimal(10, 7)
+  checkinAccuracy                String?   @map("checkin_accuracy") @db.VarChar(50)
+  checkinLocation                String?   @map("checkin_location") @db.VarChar(150)
+  checkinDevice                  String?   @map("checkin_device") @db.VarChar(150)
+  checkinUserAgent               String?   @map("checkin_user_agent") @db.VarChar(500)
+  checkinPlatform                String?   @map("checkin_platform") @db.VarChar(100)
+  checkinLanguage                String?   @map("checkin_language") @db.VarChar(50)
+  checkinScreen                  String?   @map("checkin_screen") @db.VarChar(50)
+  checkinTimezone                String?   @map("checkin_timezone") @db.VarChar(100)
+  breaks                         Json?
+  createdAt                      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                      DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  company       Company        @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  employee      Employee       @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  wfhRequest    WfhRequest?    @relation(fields: [wfhRequestId], references: [id], onDelete: SetNull)
+  breakSessions BreakSession[]
+  breakRequests BreakRequest[]
+
+  @@unique([companyId, employeeId, date])
+  @@index([companyId, date(sort: Desc)])
+  @@index([companyId, employeeId, date(sort: Desc)])
+  @@index([companyId, date, status])
+  @@index([companyId, isCheckedOut])
+  @@index([companyId, legacyMongoId])
+  @@map("attendance_records")
+}
+
+model BreakSession {
+  id                  String    @id @default(uuid()) @db.Uuid
+  companyId           String    @map("company_id") @db.Uuid
+  employeeId          String    @map("employee_id") @db.Uuid
+  attendanceId        String    @map("attendance_id") @db.Uuid
+  legacyMongoId       String?   @map("legacy_mongo_id") @db.VarChar(24)
+  breakType           String    @map("break_type") @db.VarChar(30)
+  startedAt           DateTime  @map("started_at") @db.Timestamptz(6)
+  expectedEndAt       DateTime? @map("expected_end_at") @db.Timestamptz(6)
+  endedAt             DateTime? @map("ended_at") @db.Timestamptz(6)
+  extensionMinutes    Int       @default(0) @map("extension_minutes")
+  extensionReason     String?   @map("extension_reason") @db.Text
+  extendedBy          String?   @map("extended_by") @db.VarChar(64)
+  extendedAt          DateTime? @map("extended_at") @db.Timestamptz(6)
+  lateStartMinutes    Int       @default(0) @map("late_start_minutes")
+  lateReturnMinutes   Int       @default(0) @map("late_return_minutes")
+  lateReturnApproved  Boolean   @default(false) @map("late_return_approved")
+  status              String    @default("active") @db.VarChar(30)
+  source              String?   @db.VarChar(30)
+  createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  company    Company          @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  employee   Employee         @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  attendance AttendanceRecord @relation(fields: [attendanceId], references: [id], onDelete: Cascade)
+
+  @@index([companyId, employeeId, attendanceId, status])
+  @@index([companyId, attendanceId])
+  @@index([companyId, status])
+  @@index([companyId, startedAt])
+  @@index([companyId, legacyMongoId])
+  @@map("break_sessions")
+}
+
+model BreakRequest {
+  id                     String    @id @default(uuid()) @db.Uuid
+  companyId              String    @map("company_id") @db.Uuid
+  employeeId             String    @map("employee_id") @db.Uuid
+  attendanceId           String?   @map("attendance_id") @db.Uuid
+  legacyMongoId          String?   @map("legacy_mongo_id") @db.VarChar(24)
+  date                   DateTime  @db.Date
+  requestTime            String?   @map("request_time") @db.VarChar(16)
+  requestType            String    @map("request_type") @db.VarChar(40)
+  breakType              String?   @map("break_type") @db.VarChar(30)
+  requestedMinutes       Int?      @map("requested_minutes")
+  approvedMinutes        Int?      @map("approved_minutes")
+  durationMinutes        Int?      @map("duration_minutes")
+  extendMinutes          Int?      @map("extend_minutes")
+  lateReturnSeconds      Int?      @map("late_return_seconds")
+  workingSecondsCredited Int?      @map("working_seconds_credited")
+  reason                 String?   @db.Text
+  status                 String    @default("pending") @db.VarChar(30)
+  approvedBy             String?   @map("approved_by") @db.VarChar(64)
+  approvedAt             DateTime? @map("approved_at") @db.Timestamptz(6)
+  rejectedBy             String?   @map("rejected_by") @db.VarChar(64)
+  rejectedAt             DateTime? @map("rejected_at") @db.Timestamptz(6)
+  createdAt              DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  company    Company           @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  employee   Employee          @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  attendance AttendanceRecord? @relation(fields: [attendanceId], references: [id], onDelete: SetNull)
+
+  @@index([companyId, status, createdAt(sort: Desc)])
+  @@index([companyId, employeeId, date, status])
+  @@index([companyId, legacyMongoId])
+  @@map("break_requests")
+}
+
+model Leave {
+  id             String    @id @default(uuid()) @db.Uuid
+  companyId      String    @map("company_id") @db.Uuid
+  employeeId     String    @map("employee_id") @db.Uuid
+  legacyMongoId  String?   @map("legacy_mongo_id") @db.VarChar(24)
+  leaveType      String    @map("leave_type") @db.VarChar(40)
+  startDate      DateTime  @map("start_date") @db.Date
+  endDate        DateTime  @map("end_date") @db.Date
+  isHalfDay      Boolean   @default(false) @map("is_half_day")
+  halfDaySession String?   @map("half_day_session") @db.VarChar(20)
+  totalDays      Decimal   @default(1) @map("total_days") @db.Decimal(5, 1)
+  reason         String    @db.Text
+  status         String    @default("pending") @db.VarChar(30)
+  decidedBy      String?   @map("decided_by") @db.VarChar(64)
+  decidedAt      DateTime? @map("decided_at") @db.Timestamptz(6)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  company  Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  employee Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  @@index([companyId, status, createdAt(sort: Desc)])
+  @@index([companyId, employeeId, status, createdAt(sort: Desc)])
+  @@index([companyId, status, startDate, endDate])
+  @@index([companyId, legacyMongoId])
+  @@map("leaves")
+}
+
+model WfhStatusUpdate {
+  id            String   @id @default(uuid()) @db.Uuid
+  companyId     String   @map("company_id") @db.Uuid
+  employeeId    String   @map("employee_id") @db.Uuid
+  legacyMongoId String?  @map("legacy_mongo_id") @db.VarChar(24)
+  employeeName  String?  @map("employee_name") @db.VarChar(150)
+  status        String   @db.VarChar(40)
+  customStatus  String?  @map("custom_status") @db.Text
+  date          DateTime @db.Date
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  company  Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  employee Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  @@index([companyId, employeeId, date, createdAt(sort: Desc)])
+  @@index([companyId, date])
+  @@index([companyId, legacyMongoId])
+  @@map("wfh_status_updates")
+}
+
+model WfhSleepRequest {
+  id            String    @id @default(uuid()) @db.Uuid
+  companyId     String    @map("company_id") @db.Uuid
+  employeeId    String    @map("employee_id") @db.Uuid
+  legacyMongoId String?   @map("legacy_mongo_id") @db.VarChar(24)
+  employeeName  String?   @map("employee_name") @db.VarChar(150)
+  date          DateTime  @db.Date
+  reason        String    @db.Text
+  status        String    @default("pending") @db.VarChar(30)
+  decidedBy     String?   @map("decided_by") @db.VarChar(64)
+  decidedAt     DateTime? @map("decided_at") @db.Timestamptz(6)
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  company  Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  employee Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  @@index([companyId, employeeId, date, status])
+  @@index([companyId, legacyMongoId])
+  @@map("wfh_sleep_requests")
+}
+
+model Holiday {
+  id            String   @id @default(uuid()) @db.Uuid
+  companyId     String   @map("company_id") @db.Uuid
+  legacyMongoId String?  @map("legacy_mongo_id") @db.VarChar(24)
+  title         String   @db.VarChar(200)
+  date          DateTime @db.Date
+  description   String?  @db.Text
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@unique([companyId, date])
+  @@index([companyId, legacyMongoId])
+  @@map("holidays")
+}
+
+// ============================================================================
+// PAYROLL & PAYSLIPS
+// ============================================================================
+
+model Payroll {
+  id            String    @id @default(uuid()) @db.Uuid
+  companyId     String    @map("company_id") @db.Uuid
+  employeeId    String    @map("employee_id") @db.Uuid
+  legacyMongoId String?   @map("legacy_mongo_id") @db.VarChar(24)
+  month         Int
+  year          Int
+  basicSalary     Decimal   @map("basic_salary") @db.Decimal(12, 2)
+  allowances      Decimal   @default(0) @db.Decimal(12, 2)
+  epfDeduction    Decimal   @default(0) @map("epf_deduction") @db.Decimal(12, 2)
+  ptDeduction     Decimal   @default(0) @map("pt_deduction") @db.Decimal(12, 2)
+  esicDeduction   Decimal   @default(0) @map("esic_deduction") @db.Decimal(12, 2)
+  lwfDeduction    Decimal   @default(0) @map("lwf_deduction") @db.Decimal(12, 2)
+  tdsDeduction    Decimal   @default(0) @map("tds_deduction") @db.Decimal(12, 2)
+  lopDays         Decimal   @default(0) @map("lop_days") @db.Decimal(6, 2)
+  lopDeduction    Decimal   @default(0) @map("lop_deduction") @db.Decimal(12, 2)
+  otherDeductions Decimal   @default(0) @map("other_deductions") @db.Decimal(12, 2)
+  deductions      Decimal   @default(0) @db.Decimal(12, 2)
+  netSalary       Decimal   @map("net_salary") @db.Decimal(12, 2)
+  status        String    @default("published") @db.VarChar(20)
+  publishedAt   DateTime? @map("published_at") @db.Timestamptz(6)
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  company  Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  employee Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  payslip  Payslip?
+
+  @@unique([companyId, employeeId, month, year])
+  @@index([companyId, year(sort: Desc), month(sort: Desc)])
+  @@index([companyId, employeeId, year(sort: Desc)])
+  @@index([companyId, legacyMongoId])
+  @@map("payrolls")
+}
+
+model Payslip {
+  id            String   @id @default(uuid()) @db.Uuid
+  companyId     String   @map("company_id") @db.Uuid
+  payrollId     String   @unique @map("payroll_id") @db.Uuid
+  legacyMongoId String?  @map("legacy_mongo_id") @db.VarChar(24)
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  payroll Payroll @relation(fields: [payrollId], references: [id], onDelete: Cascade)
+
+  @@index([companyId, legacyMongoId])
+  @@map("payslips")
+}
+
+// ============================================================================
+// NOTIFICATIONS, SETTINGS & SECURITY
+// ============================================================================
+
+model Notification {
+  id                 String   @id @default(uuid()) @db.Uuid
+  companyId          String   @map("company_id") @db.Uuid
+  legacyMongoId      String?  @map("legacy_mongo_id") @db.VarChar(24)
+  userId             String?  @map("user_id") @db.VarChar(64)
+  recipientId        String?  @map("recipient_id") @db.VarChar(64)
+  role               String   @db.VarChar(30)
+  title              String   @db.VarChar(200)
+  message            String   @db.Text
+  type               String   @default("info") @db.VarChar(30)
+  eventId            String?  @map("event_id") @db.VarChar(255)
+  eventType          String?  @map("event_type") @db.VarChar(120)
+  speakText          String?  @map("speak_text") @db.Text
+  isRead             Boolean  @default(false) @map("is_read")
+  isCleared          Boolean  @default(false) @map("is_cleared")
+  sourceEmployeeId   String?  @map("source_employee_id") @db.VarChar(64)
+  sourceEmployeeName String?  @map("source_employee_name") @db.VarChar(150)
+  sourceRequestId    String?  @map("source_request_id") @db.VarChar(120)
+  metadata           Json?
+  createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@index([companyId, userId, role, isCleared, createdAt(sort: Desc)])
+  @@index([companyId, userId, role, isCleared, isRead])
+  @@index([companyId, role, createdAt(sort: Desc)])
+  @@index([companyId, eventId])
+  @@index([companyId, eventType])
+  @@index([companyId, legacyMongoId])
+  @@map("notifications")
+}
+
+model CompanySetting {
+  id            String   @id @default(uuid()) @db.Uuid
+  companyId     String   @map("company_id") @db.Uuid
+  legacyMongoId String?  @map("legacy_mongo_id") @db.VarChar(24)
+  key           String   @db.VarChar(120)
+  value         Json
+  updatedBy     String?  @map("updated_by") @db.VarChar(64)
+  updatedAt     DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@unique([companyId, key])
+  @@map("company_settings")
+}
+
+model LoginAttempt {
+  id            String   @id @default(uuid()) @db.Uuid
+  companyId     String?  @map("company_id") @db.Uuid
+  legacyMongoId String?  @map("legacy_mongo_id") @db.VarChar(24)
+  ip            String   @db.VarChar(64)
+  email         String   @db.VarChar(190)
+  success       Boolean  @default(false)
+  reason        String?  @db.VarChar(120)
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  company Company? @relation(fields: [companyId], references: [id], onDelete: SetNull)
+
+  @@index([ip, success, createdAt(sort: Desc)])
+  @@index([email, success, createdAt(sort: Desc)])
+  @@map("login_attempts")
+}
+
+model RefreshToken {
+  id         String    @id @default(uuid()) @db.Uuid
+  companyId  String    @map("company_id") @db.Uuid
+  subjectId  String    @map("subject_id") @db.Uuid
+  role       String    @db.VarChar(30)
+  tokenHash  String    @unique @map("token_hash") @db.VarChar(128)
+  expiresAt  DateTime  @map("expires_at") @db.Timestamptz(6)
+  revokedAt  DateTime? @map("revoked_at") @db.Timestamptz(6)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([subjectId, role])
+  @@map("refresh_tokens")
+}
+
+model DeviceToken {
+  id            String   @id @default(uuid()) @db.Uuid
+  companyId     String   @map("company_id") @db.Uuid
+  legacyMongoId String?  @map("legacy_mongo_id") @db.VarChar(24)
+  userId        String   @map("user_id") @db.VarChar(64)
+  token         String   @unique @db.VarChar(255)
+  platform      String?  @db.VarChar(50)
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@index([companyId, userId])
+  @@map("device_tokens")
+}
+
+model WebAuthnCredential {
+  id            String    @id @default(uuid()) @db.Uuid
+  companyId     String    @map("company_id") @db.Uuid
+  legacyMongoId String?   @map("legacy_mongo_id") @db.VarChar(24)
+  userId        String    @map("user_id") @db.VarChar(64)
+  email         String    @db.VarChar(190)
+  credentialId  String    @map("credential_id") @db.Text
+  publicKey     String    @map("public_key") @db.Text
+  deviceName    String?   @map("device_name") @db.VarChar(150)
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  lastUsedAt    DateTime? @map("last_used_at") @db.Timestamptz(6)
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@unique([companyId, userId])
+  @@index([companyId, email])
+  @@map("webauthn_credentials")
+}
+
+model WebAuthnChallenge {
+  id        String   @id @default(uuid()) @db.Uuid
+  companyId String?  @map("company_id") @db.Uuid
+  challenge String   @unique @db.VarChar(255)
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(6)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  company Company? @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@map("webauthn_challenges")
+}
+
+model PasswordResetOtp {
+  id             String    @id @default(uuid()) @db.Uuid
+  companyId      String    @map("company_id") @db.Uuid
+  subjectId      String    @map("subject_id") @db.Uuid
+  role           String    @db.VarChar(30)
+  email          String    @db.VarChar(190)
+  otpHash        String    @map("otp_hash") @db.VarChar(128)
+  resetTokenHash String?   @unique @map("reset_token_hash") @db.VarChar(128)
+  attempts       Int       @default(0)
+  expiresAt      DateTime  @map("expires_at") @db.Timestamptz(6)
+  verifiedAt     DateTime? @map("verified_at") @db.Timestamptz(6)
+  usedAt         DateTime? @map("used_at") @db.Timestamptz(6)
+  ipAddress      String?   @map("ip_address") @db.VarChar(64)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@index([email, usedAt, createdAt(sort: Desc)])
+  @@index([companyId, subjectId, role])
+  @@map("password_reset_otps")
+}
+
+model AuditLog {
+  id         String   @id @default(uuid()) @db.Uuid
+  companyId  String   @map("company_id") @db.Uuid
+  actorId    String?  @map("actor_id") @db.VarChar(64)
+  actorRole  String?  @map("actor_role") @db.VarChar(30)
+  action     String   @db.VarChar(100)
+  entityType String   @map("entity_type") @db.VarChar(80)
+  entityId   String?  @map("entity_id") @db.VarChar(64)
+  details    Json?
+  ipAddress  String?  @map("ip_address") @db.VarChar(64)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@index([companyId, createdAt(sort: Desc)])
+  @@index([companyId, entityType, entityId])
+  @@map("audit_logs")
+}
+
+model BackgroundJob {
+  id          String    @id @default(uuid()) @db.Uuid
+  companyId   String    @map("company_id") @db.Uuid
+  legacyMongoId String? @map("legacy_mongo_id") @db.VarChar(24)
+  queue       String    @default("default") @db.VarChar(60)
+  type        String    @db.VarChar(100)
+  payload     Json?
+  status      String    @default("pending") @db.VarChar(30)
+  attempts    Int       @default(0)
+  maxAttempts Int       @default(3) @map("max_attempts")
+  availableAt DateTime  @default(now()) @map("available_at") @db.Timestamptz(6)
+  lockedAt    DateTime? @map("locked_at") @db.Timestamptz(6)
+  completedAt DateTime? @map("completed_at") @db.Timestamptz(6)
+  error       String?   @db.Text
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@index([companyId, queue, status, availableAt])
+  @@map("background_jobs")
+}
+
+// ============================================================================
+// RECRUITMENT, PERFORMANCE & HELPDESK
+// ============================================================================
+
+model JobPosting {
+  id             String   @id @default(uuid()) @db.Uuid
+  companyId      String   @map("company_id") @db.Uuid
+  legacyMongoId  String?  @map("legacy_mongo_id") @db.VarChar(24)
+  title          String   @db.VarChar(180)
+  department     String   @db.VarChar(120)
+  description    String?  @db.Text
+  requirements   String?  @db.Text
+  location       String   @default("Office") @db.VarChar(120)
+  employmentType String   @default("full_time") @map("employment_type") @db.VarChar(50)
+  salaryRange    String?  @map("salary_range") @db.VarChar(120)
+  status         String   @default("open") @db.VarChar(30)
+  createdBy      String?  @map("created_by") @db.VarChar(64)
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  company    Company     @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  applicants Applicant[]
+
+  @@index([companyId, status])
+  @@map("job_postings")
+}
+
+model Applicant {
+  id              String   @id @default(uuid()) @db.Uuid
+  companyId       String   @map("company_id") @db.Uuid
+  jobId           String?  @map("job_id") @db.Uuid
+  legacyMongoId   String?  @map("legacy_mongo_id") @db.VarChar(24)
+  name            String   @db.VarChar(150)
+  candidateName   String   @map("candidate_name") @db.VarChar(150)
+  email           String?  @db.VarChar(190)
+  phone           String?  @db.VarChar(50)
+  position        String?  @db.VarChar(150)
+  department      String?  @db.VarChar(120)
+  source          String   @default("Direct") @db.VarChar(80)
+  interviewDate   String?  @map("interview_date") @db.VarChar(30)
+  experienceYears Float?   @map("experience_years")
+  location        String?  @db.VarChar(120)
+  employmentType  String?  @map("employment_type") @db.VarChar(50)
+  recruiterNotes  String?  @map("recruiter_notes") @db.Text
+  resumeText      String?  @map("resume_text") @db.Text
+  coverLetter     String?  @map("cover_letter") @db.Text
+  stage           String   @default("applied") @db.VarChar(30)
+  rating          Int      @default(0)
+  notes           Json?
+  createdBy       String?  @map("created_by") @db.VarChar(64)
+  appliedAt       DateTime @default(now()) @map("applied_at") @db.Timestamptz(6)
+  updatedAt       DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  company Company     @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  job     JobPosting? @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@index([companyId, stage])
+  @@index([companyId, jobId])
+  @@map("applicants")
+}
+
+model Goal {
+  id            String   @id @default(uuid()) @db.Uuid
+  companyId     String   @map("company_id") @db.Uuid
+  assignedToId  String?  @map("assigned_to_id") @db.Uuid
+  legacyMongoId String?  @map("legacy_mongo_id") @db.VarChar(24)
+  title         String   @db.VarChar(255)
+  description   String?  @db.Text
+  keyResults    Json?    @map("key_results")
+  assignedTo    String?  @map("assigned_to") @db.VarChar(64)
+  department    String?  @db.VarChar(120)
+  quarter       String?  @db.VarChar(30)
+  year          Int?
+  targetDate    String?  @map("target_date") @db.VarChar(40)
+  target        String?  @db.VarChar(255)
+  progress      Int      @default(0)
+  status        String   @default("on_track") @db.VarChar(30)
+  createdBy     String?  @map("created_by") @db.VarChar(64)
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  company  Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  employee Employee? @relation(fields: [assignedToId], references: [id], onDelete: SetNull)
+
+  @@index([companyId, status])
+  @@index([companyId, assignedToId])
+  @@map("goals")
+}
+
+model PerformanceReview {
+  id            String   @id @default(uuid()) @db.Uuid
+  companyId     String   @map("company_id") @db.Uuid
+  employeeId    String   @map("employee_id") @db.Uuid
+  legacyMongoId String?  @map("legacy_mongo_id") @db.VarChar(24)
+  title         String   @db.VarChar(200)
+  reviewerId    String   @map("reviewer_id") @db.VarChar(64)
+  type          String   @default("quarterly") @db.VarChar(30)
+  period        String?  @db.VarChar(40)
+  cycleId       String?  @map("cycle_id") @db.VarChar(64)
+  status        String   @default("pending") @db.VarChar(30)
+  ratings       Json?
+  comments      String?  @db.Text
+  strengths     String?  @db.Text
+  improvements  String?  @db.Text
+  overallRating Float    @default(0) @map("overall_rating")
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  company  Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  employee Employee @relation("ReviewSubject", fields: [employeeId], references: [id], onDelete: Cascade)
+
+  @@index([companyId, employeeId])
+  @@index([companyId, status])
+  @@map("performance_reviews")
+}
+
+model HelpdeskTicket {
+  id            String   @id @default(uuid()) @db.Uuid
+  companyId     String   @map("company_id") @db.Uuid
+  legacyMongoId String?  @map("legacy_mongo_id") @db.VarChar(24)
+  subject       String   @db.VarChar(255)
+  description   String   @db.Text
+  category      String   @db.VarChar(60)
+  priority      String   @default("medium") @db.VarChar(30)
+  status        String   @default("open") @db.VarChar(30)
+  createdBy     String   @map("created_by") @db.VarChar(64)
+  assignedTo    String?  @map("assigned_to") @db.VarChar(64)
+  employeeId    String?  @map("employee_id") @db.VarChar(64)
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  company  Company                 @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  comments HelpdeskTicketComment[]
+
+  @@index([companyId, status])
+  @@index([companyId, createdBy])
+  @@map("helpdesk_tickets")
+}
+
+model HelpdeskTicketComment {
+  id         String   @id @default(uuid()) @db.Uuid
+  ticketId   String   @map("ticket_id") @db.Uuid
+  authorId   String   @map("author_id") @db.VarChar(64)
+  authorName String   @map("author_name") @db.VarChar(150)
+  text       String   @db.Text
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  ticket HelpdeskTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+
+  @@index([ticketId])
+  @@map("helpdesk_ticket_comments")
+}
+
+// ============================================================================
+// LEGACY CHAT PRESERVATION & MIGRATION TRACKING
+// ============================================================================
+
+model ChatRoom {
+  id            String   @id @default(uuid()) @db.Uuid
+  companyId     String   @map("company_id") @db.Uuid
+  legacyMongoId String?  @map("legacy_mongo_id") @db.VarChar(24)
+  name          String   @db.VarChar(150)
+  department    String?  @db.VarChar(120)
+  type          String?  @db.VarChar(50)
+  hrIncluded    Boolean  @default(true) @map("hr_included")
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  company  Company        @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  messages ChatMessage[]
+  reads    ChatRoomRead[]
+
+  @@index([companyId, legacyMongoId])
+  @@map("chat_rooms")
+}
+
+model ChatMessage {
+  id            String    @id @default(uuid()) @db.Uuid
+  companyId     String    @map("company_id") @db.Uuid
+  roomId        String    @map("room_id") @db.Uuid
+  legacyMongoId String?   @map("legacy_mongo_id") @db.VarChar(24)
+  senderId      String    @map("sender_id") @db.VarChar(64)
+  message       String    @db.Text
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime? @map("updated_at") @db.Timestamptz(6)
+  deletedAt     DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  company Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  room    ChatRoom @relation(fields: [roomId], references: [id], onDelete: Cascade)
+
+  @@index([roomId, createdAt])
+  @@map("chat_messages")
+}
+
+model ChatRoomRead {
+  id            String    @id @default(uuid()) @db.Uuid
+  companyId     String    @map("company_id") @db.Uuid
+  roomId        String    @map("room_id") @db.Uuid
+  legacyMongoId String?   @map("legacy_mongo_id") @db.VarChar(24)
+  userId        String    @map("user_id") @db.VarChar(64)
+  lastReadAt    DateTime? @map("last_read_at") @db.Timestamptz(6)
+
+  company Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  room    ChatRoom @relation(fields: [roomId], references: [id], onDelete: Cascade)
+
+  @@index([companyId, userId, roomId])
+  @@map("chat_room_reads")
+}
+
+model TeamChatMessage {
+  id             String   @id @default(uuid()) @db.Uuid
+  companyId      String   @map("company_id") @db.Uuid
+  legacyMongoId  String?  @map("legacy_mongo_id") @db.VarChar(24)
+  conversationId String   @map("conversation_id") @db.VarChar(120)
+  authorId       String?  @map("author_id") @db.VarChar(64)
+  author         String?  @db.VarChar(150)
+  role           String?  @db.VarChar(50)
+  text           String   @db.Text
+  attachments    Json?
+  replyTo        Json?    @map("reply_to")
+  edited         Boolean  @default(false)
+  reactions      Json?
+  status         String?  @db.VarChar(30)
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@index([companyId, conversationId, createdAt])
+  @@map("team_chat_messages")
+}
+
+model MigrationIdMap {
+  id             String   @id @default(uuid()) @db.Uuid
+  sourceDb       String   @map("source_db") @db.VarChar(80)
+  collectionName String   @map("collection_name") @db.VarChar(80)
+  legacyId       String   @map("legacy_id") @db.VarChar(64)
+  targetUuid     String   @map("target_uuid") @db.Uuid
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@unique([sourceDb, collectionName, legacyId])
+  @@index([targetUuid])
+  @@map("migration_id_maps")
+}
+
+model EmployeeOnboarding {
+  id                  String    @id @default(uuid()) @db.Uuid
+  companyId           String    @map("company_id") @db.Uuid
+  employeeId          String    @unique @map("employee_id") @db.Uuid
+  applicantId         String?   @map("applicant_id") @db.Uuid
+  status              String    @default("draft") @db.VarChar(40)
+  formConfig          Json?     @map("form_config")
+  jobAssignment       Json?     @map("job_assignment")
+  personalInfo        Json?     @map("personal_info")
+  bankStatutory       Json?     @map("bank_statutory")
+  familyNomination    Json?     @map("family_nomination")
+  documents           Json?
+  sectionReviews      Json?     @map("section_reviews")
+  reviewRemarks       String?   @map("review_remarks") @db.Text
+  setupTokenHash      String?   @map("setup_token_hash") @db.VarChar(128)
+  setupTokenExpiresAt DateTime? @map("setup_token_expires_at") @db.Timestamptz(6)
+  welcomeEmailSentAt  DateTime? @map("welcome_email_sent_at") @db.Timestamptz(6)
+  initiatedAt         DateTime? @map("initiated_at") @db.Timestamptz(6)
+  initiatedBy         String?   @map("initiated_by") @db.VarChar(150)
+  passwordSetAt       DateTime? @map("password_set_at") @db.Timestamptz(6)
+  submittedAt         DateTime? @map("submitted_at") @db.Timestamptz(6)
+  resubmittedAt       DateTime? @map("resubmitted_at") @db.Timestamptz(6)
+  reviewedAt          DateTime? @map("reviewed_at") @db.Timestamptz(6)
+  reviewedBy          String?   @map("reviewed_by") @db.VarChar(150)
+  verifiedAt          DateTime? @map("verified_at") @db.Timestamptz(6)
+  verifiedBy          String?   @map("verified_by") @db.VarChar(150)
+  createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  company  Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  employee Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  @@index([companyId, status])
+  @@index([setupTokenHash])
+  @@map("employee_onboardings")
+}
+
+model OnboardingInvite {
+  id             String    @id @default(uuid()) @db.Uuid
+  companyId      String    @map("company_id") @db.Uuid
+  tokenHash      String    @unique @map("token_hash") @db.VarChar(128)
+  recipientEmail String?   @map("recipient_email") @db.VarChar(190)
+  formConfig     Json?     @map("form_config")
+  createdBy      String?   @map("created_by") @db.VarChar(150)
+  employeeId     String?   @map("employee_id") @db.Uuid
+  sentAt         DateTime? @map("sent_at") @db.Timestamptz(6)
+  usedAt         DateTime? @map("used_at") @db.Timestamptz(6)
+  expiresAt      DateTime  @map("expires_at") @db.Timestamptz(6)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@index([companyId, usedAt])
+  @@map("onboarding_invites")
+}
+
+model HrLetter {
+  id           String    @id @default(uuid()) @db.Uuid
+  companyId    String    @map("company_id") @db.Uuid
+  employeeId   String    @map("employee_id") @db.Uuid
+  templateType String    @map("template_type") @db.VarChar(40)
+  subject      String    @db.VarChar(220)
+  letterDate   DateTime? @map("letter_date") @db.Date
+  status       String    @default("draft") @db.VarChar(30)
+  formValues   Json      @map("form_values")
+  createdBy    String?   @map("created_by") @db.VarChar(150)
+  updatedBy    String?   @map("updated_by") @db.VarChar(150)
+  issuedAt     DateTime? @map("issued_at") @db.Timestamptz(6)
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  company  Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  employee Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  @@index([companyId, templateType])
+  @@index([companyId, employeeId, createdAt])
+  @@index([companyId, status])
+  @@map("hr_letters")
+}
+
+model DailyWorkTask {
+  id                String    @id @default(uuid()) @db.Uuid
+  companyId         String    @map("company_id") @db.Uuid
+  departmentId      String?   @map("department_id") @db.Uuid
+  employeeId        String    @map("employee_id") @db.Uuid
+  assignedById      String?   @map("assigned_by_id") @db.Uuid
+  assignedByName    String?   @map("assigned_by_name") @db.VarChar(150)
+  assignedByRole    String?   @map("assigned_by_role") @db.VarChar(30)
+  taskDate          DateTime  @map("task_date") @db.Date
+  serialOrder       Int       @default(1) @map("serial_order")
+  assignedTask      String    @map("assigned_task") @db.Text
+  dailyTarget       String?   @map("daily_target") @db.Text
+  completedTask     String?   @map("completed_task") @db.Text
+  pendingTask       String?   @map("pending_task") @db.Text
+  completionPercent Int       @default(0) @map("completion_percent")
+  status            String    @default("pending") @db.VarChar(40)
+  remarks           String?   @db.Text
+  teamLeaderReview  String?   @map("team_leader_review") @db.Text
+  reviewedById      String?   @map("reviewed_by_id") @db.Uuid
+  reviewedByName    String?   @map("reviewed_by_name") @db.VarChar(150)
+  reviewedAt        DateTime? @map("reviewed_at") @db.Timestamptz(6)
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  company    Company     @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  department Department? @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  assignee   Employee    @relation("DailyWorkTaskAssignee", fields: [employeeId], references: [id], onDelete: Cascade)
+  assignedBy Employee?   @relation("DailyWorkTaskAssigner", fields: [assignedById], references: [id], onDelete: SetNull)
+  reviewedBy Employee?   @relation("DailyWorkTaskReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+
+  @@index([companyId, employeeId, taskDate])
+  @@index([companyId, departmentId, taskDate])
+  @@index([companyId, taskDate])
+  @@map("daily_work_tasks")
+}

@@ -1,0 +1,143 @@
+name: Deploy Production Stack
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      deploy_mode:
+        description: Deployment strategy on VPS (docker or pm2)
+        required: true
+        default: docker
+        type: choice
+        options:
+          - docker
+          - pm2
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres_ci_password
+          POSTGRES_DB: worexa_hrms
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U postgres -d worexa_hrms"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd="redis-cli ping"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
+    env:
+      NODE_ENV: test
+      NEXT_PUBLIC_API_URL: /api/v1
+      DATABASE_URL: postgresql://postgres:postgres_ci_password@127.0.0.1:5432/worexa_hrms?schema=public
+      DIRECT_URL: postgresql://postgres:postgres_ci_password@127.0.0.1:5432/worexa_hrms?schema=public
+      REDIS_URL: redis://127.0.0.1:6379
+      JWT_ACCESS_SECRET: ci_test_only_access_secret_64_chars_minimum_length_worexa_hrms_2026
+      ALLOWED_ORIGINS: http://localhost:3000
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Generate Prisma client
+        run: npx prisma generate --schema=apps/api/prisma/schema.prisma
+      - name: Apply Prisma migrations to CI Postgres
+        run: npx prisma migrate deploy --schema=apps/api/prisma/schema.prisma
+      - name: Build packages, API, and Web
+        run: npm run build
+      - name: Typecheck Web
+        run: npm run typecheck --workspace=@hrms/web
+      - name: Run API unit & HTTP E2E tests
+        run: npm run test --workspace=@hrms/api
+      - name: Architecture & performance audits
+        run: |
+          node scripts/audit-architecture.mjs
+          node scripts/audit-performance.mjs
+      - name: Validate Docker Compose config
+        run: docker compose config --quiet
+
+  deploy:
+    needs: verify
+    if: github.event_name == 'workflow_dispatch' || vars.ENABLE_AUTO_DEPLOY == 'true'
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - name: Check required VPS secrets
+        run: |
+          if [ -z "${{ secrets.VPS_HOST }}" ] || [ -z "${{ secrets.VPS_USER }}" ] || [ -z "${{ secrets.VPS_SSH_KEY }}" ] || [ -z "${{ secrets.VPS_APP_DIR }}" ]; then
+            echo "Missing one or more required GitHub Secrets: VPS_HOST, VPS_USER, VPS_SSH_KEY, VPS_APP_DIR"
+            exit 1
+          fi
+
+      - name: Deploy to Hostinger VPS over SSH
+        uses: appleboy/ssh-action@v1.2.2
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          port: ${{ secrets.VPS_PORT || 22 }}
+          command_timeout: 15m
+          script: |
+            set -euo pipefail
+            APP_DIR="${{ secrets.VPS_APP_DIR }}"
+            MODE="${{ inputs.deploy_mode || vars.DEPLOY_MODE || 'docker' }}"
+            cd "$APP_DIR"
+
+            git fetch origin main
+            git reset --hard origin/main
+
+            if [ "$MODE" = "pm2" ]; then
+              npm ci
+              npx prisma generate --schema=apps/api/prisma/schema.prisma
+              npm run build
+              npx prisma migrate deploy --schema=apps/api/prisma/schema.prisma
+
+              if pm2 describe worexa-api >/dev/null 2>&1; then
+                pm2 restart worexa-api --update-env
+              else
+                pm2 start npm --name worexa-api -- run start:prod --workspace=@hrms/api
+              fi
+
+              if pm2 describe worexa-web >/dev/null 2>&1; then
+                pm2 restart worexa-web --update-env
+              else
+                pm2 start npm --name worexa-web -- run start --workspace=@hrms/web
+              fi
+              pm2 save
+            else
+              docker compose up -d --build --remove-orphans
+              docker image prune -f
+            fi
+
+            echo "Waiting for API health check..."
+            for i in $(seq 1 30); do
+              if curl -fsS http://127.0.0.1:4000/api/v1/health >/dev/null 2>&1; then
+                echo "API healthy!"
+                exit 0
+              fi
+              sleep 2
+            done
+
+            echo "Health check failed after 60s."
+            exit 1
