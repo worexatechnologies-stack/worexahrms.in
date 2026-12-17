@@ -11,6 +11,7 @@ import {
   useGetWFHMyStatusTodayQuery,
   useCheckinMutation,
   useCheckoutMutation,
+  useEndBreakMutation,
   useRequestCheckoutUndoMutation,
   useRequestEarlyCheckoutMutation,
   useRequestSleepModeMutation,
@@ -49,6 +50,7 @@ export default function WFHAttendancePanel() {
 
   const [checkinApi] = useCheckinMutation()
   const [checkoutApi] = useCheckoutMutation()
+  const [endBreakApi, { isLoading: endingBreak }] = useEndBreakMutation()
   const [requestEarlyCheckoutApi, { isLoading: requestingEarlyCheckout }] = useRequestEarlyCheckoutMutation()
   const [requestCheckoutUndoApi, { isLoading: requestingCheckoutUndo }] = useRequestCheckoutUndoMutation()
   const [requestSleepModeApi, { isLoading: requestingSleepMode }] = useRequestSleepModeMutation()
@@ -98,7 +100,11 @@ export default function WFHAttendancePanel() {
   const pendingEarlyCheckout = data?.pending_early_checkout_request || null
   const canRequestCheckin = today?.status === 'absent' && today?.source === 'automatic' && !today?.check_in
   const canRequestCheckoutUndo = isCheckedOut && !today?.hr_force_stopped
-  const onBreak = !!activeBreakSession
+  const onBreak = !isCheckedOut && Boolean(
+    activeBreakSession ||
+    today?.active_activity_type === 'lunch' ||
+    today?.active_activity_type === 'break'
+  )
   const sleepReq = myStatusRes?.data?.sleep_request || null
   const lateQuota = data?.late_checkin_quota || null
 
@@ -218,6 +224,18 @@ export default function WFHAttendancePanel() {
     }
   }
 
+  const handleEndBreak = async () => {
+    if (endingBreak) return
+    try {
+      const r = await endBreakApi().unwrap()
+      toast(r?.message || 'Break ended. Work timer resumed.', 'success')
+      window.dispatchEvent(new Event('attendance-changed'))
+      load()
+    } catch (err: any) {
+      toast(err?.data?.message || err?.message || 'Unable to end break.', 'error')
+    }
+  }
+
   const handleResumeSleepMode = async () => {
     try {
       const r = await resumeSleepModeApi().unwrap()
@@ -303,28 +321,50 @@ export default function WFHAttendancePanel() {
       {/* Main Punch Action Button */}
       <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 20 }}>
         {onBreak ? (
-          <div
-            style={{
-              minWidth: 240,
-              padding: '12px 24px',
-              fontSize: '14px',
-              fontWeight: 700,
-              borderRadius: '14px',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: 10,
-              background: 'rgba(245, 158, 11, 0.14)',
-              color: '#b45309',
-              border: '1px solid rgba(245, 158, 11, 0.35)',
-            }}
-          >
-            <Timer size={18} />
-            <span>
-              {activeBreakSession?.expected_end_at
-                ? `On Break · Work timer auto-resumes at ${fmtTime(activeBreakSession.expected_end_at)}`
-                : 'On Break · Work timer auto-resumes when break ends'}
-            </span>
+          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', gap: 10 }}>
+            <div
+              style={{
+                minWidth: 240,
+                padding: '12px 24px',
+                fontSize: '14px',
+                fontWeight: 700,
+                borderRadius: '14px',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: 10,
+                background: 'rgba(245, 158, 11, 0.14)',
+                color: '#b45309',
+                border: '1px solid rgba(245, 158, 11, 0.35)',
+              }}
+            >
+              <Timer size={18} />
+              <span>
+                {activeBreakSession?.expected_end_at
+                  ? `On Break · Work timer auto-resumes at ${fmtTime(activeBreakSession.expected_end_at)}`
+                  : 'On Break · Work timer auto-resumes when break ends'}
+              </span>
+            </div>
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={handleEndBreak}
+              disabled={endingBreak}
+              style={{
+                padding: '12px 22px',
+                fontSize: '14px',
+                fontWeight: 800,
+                borderRadius: '14px',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 8,
+                background: 'linear-gradient(135deg, #d97706 0%, #b45309 100%)',
+                border: 'none',
+              }}
+            >
+              <Play size={16} fill="currentColor" />
+              {endingBreak ? 'Ending Break...' : 'End Break'}
+            </button>
           </div>
         ) : isSleepPaused ? (
           <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', gap: 10 }}>

@@ -294,32 +294,64 @@ export class AttendanceBreaksService {
           status: { in: ['active', 'extended'] },
         },
       });
-      if (!session) throw new BadRequestException('Not currently on a break.');
+      const hasLegacyActiveBreak =
+        rec.activeActivityType === 'lunch' ||
+        rec.activeActivityType === 'break' ||
+        (Boolean(rec.breakStartTime) && !rec.hrTimerPaused && !rec.isPaused);
+      if (!session && !hasLegacyActiveBreak) {
+        throw new BadRequestException('Not currently on a break.');
+      }
 
-      const actualSecs = Math.max(0, Math.floor((now.getTime() - session.startedAt.getTime()) / 1000));
-      const allowedSecs = session.expectedEndAt
-        ? Math.max(0, Math.floor((session.expectedEndAt.getTime() - session.startedAt.getTime()) / 1000))
-        : actualSecs;
-      const extendedSecs = Math.max(0, actualSecs - allowedSecs);
-      const lateReturnMins =
-        session.expectedEndAt && now > session.expectedEndAt
-          ? Math.ceil((now.getTime() - session.expectedEndAt.getTime()) / 60000)
-          : 0;
+      let extendedSecs = 0;
+      let lateReturnMins = 0;
+      let closedBreakType = rec.activeActivityType === 'lunch' ? 'lunch' : 'evening';
 
-      const claimedSession = await tx.breakSession.updateMany({
-        where: {
-          id: session.id,
-          companyId: user.companyId,
-          status: { in: ['active', 'extended'] },
-        },
-        data: {
-          endedAt: now,
-          lateReturnMinutes: lateReturnMins,
-          status: lateReturnMins > 0 ? 'late_return' : 'completed',
-        },
-      });
-      if (claimedSession.count === 0) {
-        throw new ConflictException('Break session has already ended.');
+      if (session) {
+        closedBreakType = session.breakType;
+        const actualSecs = Math.max(0, Math.floor((now.getTime() - session.startedAt.getTime()) / 1000));
+        const allowedSecs = session.expectedEndAt
+          ? Math.max(0, Math.floor((session.expectedEndAt.getTime() - session.startedAt.getTime()) / 1000))
+          : actualSecs;
+        extendedSecs = Math.max(0, actualSecs - allowedSecs);
+        lateReturnMins =
+          session.expectedEndAt && now > session.expectedEndAt
+            ? Math.ceil((now.getTime() - session.expectedEndAt.getTime()) / 60000)
+            : 0;
+
+        const claimedSession = await tx.breakSession.updateMany({
+          where: {
+            id: session.id,
+            companyId: user.companyId,
+            status: { in: ['active', 'extended'] },
+          },
+          data: {
+            endedAt: now,
+            lateReturnMinutes: lateReturnMins,
+            status: lateReturnMins > 0 ? 'late_return' : 'completed',
+          },
+        });
+        if (claimedSession.count === 0) {
+          throw new ConflictException('Break session has already ended.');
+        }
+      } else if (typeof (tx.breakSession as any).create === 'function') {
+        const startedAt = rec.breakStartTime
+          ? parseIstDateTime(today, padTimeToHms(rec.breakStartTime))
+          : rec.lastResumedAt
+            ? new Date(rec.lastResumedAt)
+            : now;
+        await tx.breakSession.create({
+          data: {
+            companyId: user.companyId,
+            employeeId: user.id,
+            attendanceId: rec.id,
+            breakType: closedBreakType,
+            startedAt: startedAt > now ? now : startedAt,
+            expectedEndAt: now,
+            endedAt: now,
+            status: 'completed',
+            source: 'employee_end_break',
+          },
+        });
       }
 
       const trans = this.engine.transitionActivityFields(rec, 'working', now);
@@ -339,6 +371,7 @@ export class AttendanceBreaksService {
           breakStartTime: null,
           totalBreakSeconds: live.total_break_seconds,
           workingHours: live.working_hours,
+          netWorkingHours: live.net_working_hours,
           workedSeconds: live.worked_seconds,
         },
       });
@@ -353,7 +386,7 @@ export class AttendanceBreaksService {
             date: todayDate,
             requestTime: nowStr,
             requestType: 'late_return',
-            breakType: session.breakType,
+            breakType: closedBreakType,
             requestedMinutes: lateReturnMins,
             lateReturnSeconds: extendedSecs > 0 ? extendedSecs : lateReturnMins * 60,
             reason: `Returned ${lateReturnMins} min late from break (approval required to credit working hours)`,

@@ -7,7 +7,7 @@ import { useRouter } from 'next/navigation';
 import { useAuth, useToast } from '@/App'
 import {
   useCheckinMutation, useCheckoutMutation,
-  useGetDashboardQuery, useRequestBreakMutation, useRequestEarlyCheckoutMutation, useStartBreakMutation,
+  useGetDashboardQuery, useRequestBreakMutation, useRequestEarlyCheckoutMutation, useStartBreakMutation, useEndBreakMutation,
   useGetAttendanceSettingsQuery, useGetMyEssOnboardingQuery,
 } from '@/hooks/api'
 import {
@@ -139,6 +139,7 @@ export default function SelfServiceDashboard() {
   const { data: essOnbRes } = useGetMyEssOnboardingQuery()
   const { data: attSettings, refetch: refetchSettings } = useGetAttendanceSettingsQuery(undefined, { pollingInterval: 60000, refetchOnFocus: true, refetchOnReconnect: true })
   const [startBreak, { isLoading: startingBreak }] = useStartBreakMutation()
+  const [endBreak, { isLoading: endingBreak }] = useEndBreakMutation()
   const [requestBreak, { isLoading: requestingBreak }] = useRequestBreakMutation()
   const [requestEarlyCheckout, { isLoading: requestingEarlyCheckout }] = useRequestEarlyCheckoutMutation()
   const [checkout, { isLoading: checkingOut }] = useCheckoutMutation()
@@ -278,7 +279,7 @@ export default function SelfServiceDashboard() {
     refreshDashboard,
   ])
 
-  const activeBreak = !isViyana && Boolean(
+  const activeBreak = !isViyana && !isCheckedOut && Boolean(
     data.active_break_session ||
     today.active_activity_type === 'break' ||
     today.active_activity_type === 'lunch'
@@ -509,6 +510,18 @@ export default function SelfServiceDashboard() {
     }
   }
 
+  const handleEndBreak = async () => {
+    if (endingBreak) return
+    try {
+      const res = await endBreak().unwrap()
+      toast(res?.message || 'Break ended. Work timer resumed.', 'success')
+      window.dispatchEvent(new Event('attendance-changed'))
+      await refreshDashboard()
+    } catch (error: any) {
+      toast(error?.data?.message || error?.message || 'Unable to end break.', 'error')
+    }
+  }
+
   const handleSendBreakRequest = async (e) => {
     if (e) e.preventDefault()
     if (!breakReason.trim()) {
@@ -696,6 +709,8 @@ export default function SelfServiceDashboard() {
         setBreakMinutes={setBreakMinutes}
         setBreakReason={setBreakReason}
         requestingBreak={requestingBreak}
+        onEndBreak={handleEndBreak}
+        endingBreak={endingBreak}
         activeBreakSession={data?.active_break_session || null}
         attendanceSettings={rawSettings}
         pendingEarlyCheckout={data?.pending_early_checkout_request || null}

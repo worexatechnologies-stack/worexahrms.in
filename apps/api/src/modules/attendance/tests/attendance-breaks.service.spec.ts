@@ -430,4 +430,162 @@ describe('AttendanceBreaksService Approvals & Sync', () => {
       'Employee not found.',
     );
   });
+
+  it('ends an active break session on time, sets netWorkingHours, and notifies employee', async () => {
+    jest.useFakeTimers();
+    const nowInstant = new Date('2026-12-17T08:30:00.000Z'); // 14:00:00 IST
+    const lunchStart = new Date('2026-12-17T08:00:00.000Z'); // 13:30:00 IST
+    const lunchEnd = new Date('2026-12-17T09:00:00.000Z'); // 14:30:00 IST
+    jest.setSystemTime(nowInstant);
+
+    const empUser: any = {
+      id: 'emp-1',
+      role: 'employee',
+      companyId: 'comp-1',
+      companySlug: 'worexa',
+      name: 'Alice',
+    };
+    const activeRec = {
+      id: 'att-brk-1',
+      companyId: 'comp-1',
+      employeeId: 'emp-1',
+      date: new Date('2026-12-17T00:00:00.000Z'),
+      checkIn: '09:00:00',
+      checkOut: null,
+      isCheckedOut: false,
+      hrTimerPaused: false,
+      isPaused: false,
+      activeActivityType: 'lunch',
+      breakStartTime: '13:30:00',
+      workMode: 'office',
+      clockInAt: new Date('2026-12-17T03:30:00.000Z'),
+      lastResumedAt: lunchStart,
+      accumulatedWorkSeconds: 16200,
+      accumulatedMeetingSeconds: 0,
+      accumulatedLunchSeconds: 0,
+      accumulatedBreakSeconds: 0,
+      accumulatedExtendedBreakSeconds: 0,
+      officeWorkingSeconds: 16200,
+      wfhWorkingSeconds: 0,
+      requiredWorkSeconds: 28800,
+    };
+
+    try {
+      prisma.$executeRaw = jest.fn().mockResolvedValue(1);
+      prisma.attendanceRecord.findFirst.mockResolvedValue(activeRec);
+      prisma.breakSession.findFirst.mockResolvedValue({
+        id: 'bs-active-1',
+        companyId: 'comp-1',
+        employeeId: 'emp-1',
+        attendanceId: 'att-brk-1',
+        breakType: 'lunch',
+        startedAt: lunchStart,
+        expectedEndAt: lunchEnd,
+        status: 'active',
+      });
+      prisma.breakSession.updateMany.mockResolvedValue({ count: 1 });
+
+      const res = await service.endBreak(empUser);
+
+      expect(res.message).toBe('Break ended successfully.');
+      expect(prisma.breakSession.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: 'bs-active-1', companyId: 'comp-1', status: { in: ['active', 'extended'] } },
+          data: expect.objectContaining({ status: 'completed', lateReturnMinutes: 0 }),
+        }),
+      );
+      expect(prisma.attendanceRecord.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: 'att-brk-1' },
+          data: expect.objectContaining({
+            activeActivityType: 'working',
+            breakStartTime: null,
+            netWorkingHours: '04:30:00',
+            workingHours: '04:30:00',
+            workedSeconds: 16200,
+          }),
+        }),
+      );
+      expect(notifications.notifyEmployee).toHaveBeenCalledWith(
+        'comp-1',
+        'emp-1',
+        'Break Ended',
+        'Your break has ended.',
+        'success',
+      );
+      expect(redis.invalidateCompanyDashboard).toHaveBeenCalledWith('comp-1');
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('ends a legacy break state without an open BreakSession row and records a completed session', async () => {
+    jest.useFakeTimers();
+    const nowInstant = new Date('2026-12-17T08:20:00.000Z'); // 13:50:00 IST
+    jest.setSystemTime(nowInstant);
+
+    const empUser: any = {
+      id: 'emp-2',
+      role: 'employee',
+      companyId: 'comp-1',
+      companySlug: 'worexa',
+      name: 'Bob',
+    };
+    const legacyBreakRec = {
+      id: 'att-brk-2',
+      companyId: 'comp-1',
+      employeeId: 'emp-2',
+      date: new Date('2026-12-17T00:00:00.000Z'),
+      checkIn: '09:00:00',
+      checkOut: null,
+      isCheckedOut: false,
+      hrTimerPaused: false,
+      isPaused: false,
+      activeActivityType: 'lunch',
+      breakStartTime: '13:30:00',
+      workMode: 'office',
+      clockInAt: new Date('2026-12-17T03:30:00.000Z'),
+      lastResumedAt: new Date('2026-12-17T08:00:00.000Z'),
+      accumulatedWorkSeconds: 16200,
+      accumulatedMeetingSeconds: 0,
+      accumulatedLunchSeconds: 0,
+      accumulatedBreakSeconds: 0,
+      accumulatedExtendedBreakSeconds: 0,
+      officeWorkingSeconds: 16200,
+      wfhWorkingSeconds: 0,
+      requiredWorkSeconds: 28800,
+    };
+
+    try {
+      prisma.$executeRaw = jest.fn().mockResolvedValue(1);
+      prisma.attendanceRecord.findFirst.mockResolvedValue(legacyBreakRec);
+      prisma.breakSession.findFirst.mockResolvedValue(null);
+      prisma.breakSession.create = jest.fn().mockResolvedValue({ id: 'bs-legacy-closed' });
+
+      const res = await service.endBreak(empUser);
+
+      expect(res.message).toBe('Break ended successfully.');
+      expect(prisma.breakSession.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            attendanceId: 'att-brk-2',
+            breakType: 'lunch',
+            status: 'completed',
+            source: 'employee_end_break',
+          }),
+        }),
+      );
+      expect(prisma.attendanceRecord.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: 'att-brk-2' },
+          data: expect.objectContaining({
+            activeActivityType: 'working',
+            breakStartTime: null,
+          }),
+        }),
+      );
+    } finally {
+      jest.useRealTimers();
+    }
+  });
 });

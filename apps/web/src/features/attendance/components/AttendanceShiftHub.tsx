@@ -45,6 +45,8 @@ export default function AttendanceShiftHub({
   setBreakMinutes = (() => {}) as any,
   setBreakReason = (() => {}) as any,
   requestingBreak = false,
+  onEndBreak = (() => {}) as any,
+  endingBreak = false,
   activeBreakSession = null as any,
   attendanceSettings = null as any,
   pendingEarlyCheckout = null as any,
@@ -199,10 +201,18 @@ export default function AttendanceShiftHub({
                 </div>
               </div>
 
-              <span className="inline-flex items-center gap-1.5 bg-amber-100/90 dark:bg-amber-950/50 text-amber-800 dark:text-amber-200 border border-amber-200 dark:border-amber-800 font-bold text-xs px-3 py-1.5 rounded-xl shrink-0">
-                <Clock3 size={13} />
-                <span>Auto-Resumes on Schedule</span>
-              </span>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={onEndBreak}
+                  disabled={endingBreak}
+                  className="inline-flex items-center gap-1.5 bg-amber-600 hover:bg-amber-700 active:scale-98 disabled:opacity-60 text-white font-bold text-xs px-3.5 py-2 rounded-xl shadow-xs transition-all cursor-pointer shrink-0"
+                  title="End your active break now and resume your work timer"
+                >
+                  <Play size={13} fill="currentColor" />
+                  <span>{endingBreak ? 'Ending Break...' : 'End Break'}</span>
+                </button>
+              </div>
             </div>
           )}
 
