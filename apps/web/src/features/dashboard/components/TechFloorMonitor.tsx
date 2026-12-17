@@ -1,6 +1,6 @@
 'use client';
 
-import React, { memo, useDeferredValue, useMemo, useState } from 'react';
+import React, { memo, useDeferredValue, useEffect, useMemo, useState } from 'react';
 import {
   ArrowRight,
   CalendarDays,
@@ -74,6 +74,12 @@ function TechFloorMonitor({
   const [radarSearch, setRadarSearch] = useState('');
   const deferredRadarSearch = useDeferredValue(radarSearch);
   const [failedAvatars, setFailedAvatars] = useState<Record<string, boolean>>({});
+  const [, setLiveTick] = useState(0);
+
+  useEffect(() => {
+    const id = window.setInterval(() => setLiveTick((t) => t + 1), 15000);
+    return () => window.clearInterval(id);
+  }, []);
 
   const filteredRadarList = useMemo(() => {
     const q = deferredRadarSearch.trim().toLowerCase();

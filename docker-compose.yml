@@ -37,6 +37,7 @@ services:
         condition: service_healthy
     environment:
       NODE_ENV: production
+      TZ: Asia/Kolkata
       PORT: 4000
       DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD:-CHANGE_ME_DB_PASSWORD}@postgres:5432/worexa_hrms?schema=public
       DIRECT_URL: postgresql://postgres:${POSTGRES_PASSWORD:-CHANGE_ME_DB_PASSWORD}@postgres:5432/worexa_hrms?schema=public
@@ -76,6 +77,7 @@ services:
       - api
     environment:
       NODE_ENV: production
+      TZ: Asia/Kolkata
       NEXT_PUBLIC_API_URL: /api/v1
       API_INTERNAL_URL: http://api:4000
     ports:

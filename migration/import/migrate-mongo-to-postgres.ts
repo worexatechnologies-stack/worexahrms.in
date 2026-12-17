@@ -559,11 +559,30 @@ async function main() {
         // created outside this script) so child break_sessions/break_requests never hit FK violations.
         const persistedAtts = await prisma.attendanceRecord.findMany({
           where: { companyId },
-          select: { id: true, employeeId: true, date: true },
+          select: { id: true, employeeId: true, date: true, status: true, source: true, checkIn: true },
         });
         const actualKeyToId = new Map<string, string>();
+        let replacedAutoAbsent = 0;
         for (const pa of persistedAtts) {
-          actualKeyToId.set(`${pa.employeeId}:${pa.date.toISOString().slice(0, 10)}`, pa.id);
+          const key = `${pa.employeeId}:${pa.date.toISOString().slice(0, 10)}`;
+          actualKeyToId.set(key, pa.id);
+
+          // If PostgreSQL has a dummy automatic absent placeholder (check_in = null) while MongoDB
+          // has a real attendance punch/check-in for that date, upgrade the row in-place keeping pa.id intact.
+          if (pa.status === 'absent' && pa.source === 'automatic' && !pa.checkIn) {
+            const mongoRow = attRowsByKey.get(key);
+            if (mongoRow && mongoRow.checkIn) {
+              const { id: _ignoreId, ...updateFields } = mongoRow;
+              await prisma.attendanceRecord.update({
+                where: { id: pa.id },
+                data: updateFields,
+              });
+              replacedAutoAbsent++;
+            }
+          }
+        }
+        if (replacedAutoAbsent > 0) {
+          console.log(`  [Reconciled] Upgraded ${replacedAutoAbsent} automatic absent placeholder(s) to real check-in rows.`);
         }
         for (const [k, actualId] of actualKeyToId.entries()) {
           attKeyMap.set(k, actualId);

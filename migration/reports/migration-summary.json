@@ -1,6 +1,6 @@
 {
   "mode": "live",
-  "startedAt": "2026-12-17T08:48:51.455Z",
+  "startedAt": "2026-12-17T09:58:33.030Z",
   "tenants": {
     "hrms": {
       "users": {
@@ -42,15 +42,15 @@
         "skipped": 701
       },
       "break_sessions": {
-        "source": 5182,
-        "prepared": 4414,
-        "inserted": 382,
+        "source": 5184,
+        "prepared": 4416,
+        "inserted": 2,
         "skipped": 768
       },
       "break_requests": {
-        "source": 1745,
-        "prepared": 1432,
-        "inserted": 111,
+        "source": 1747,
+        "prepared": 1434,
+        "inserted": 2,
         "skipped": 313
       },
       "leaves": {
@@ -78,9 +78,9 @@
         "skipped": 19
       },
       "notifications": {
-        "source": 7024,
-        "prepared": 7024,
-        "inserted": 1844
+        "source": 7012,
+        "prepared": 7012,
+        "inserted": 5
       },
       "settings": {
         "source": 13,
@@ -149,7 +149,7 @@
       "attendance": {
         "source": 86,
         "prepared": 85,
-        "inserted": 15,
+        "inserted": 0,
         "skipped": 1
       },
       "break_sessions": {
@@ -191,7 +191,7 @@
       "notifications": {
         "source": 161,
         "prepared": 161,
-        "inserted": 61
+        "inserted": 0
       },
       "settings": {
         "source": 12,
@@ -205,5 +205,5 @@
       }
     }
   },
-  "completedAt": "2026-12-17T08:48:56.924Z"
+  "completedAt": "2026-12-17T09:58:39.010Z"
 }
