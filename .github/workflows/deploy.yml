@@ -79,7 +79,7 @@ jobs:
 
   deploy:
     needs: verify
-    if: github.event_name == 'workflow_dispatch' || vars.ENABLE_AUTO_DEPLOY == 'true'
+    if: github.event_name == 'workflow_dispatch' || vars.ENABLE_AUTO_DEPLOY != 'false'
     runs-on: ubuntu-latest
     environment: production
     steps:
@@ -127,6 +127,7 @@ jobs:
               pm2 save
             else
               docker compose up -d --build --remove-orphans
+              docker compose exec -T redis redis-cli FLUSHDB || true
               docker image prune -f
             fi
 
