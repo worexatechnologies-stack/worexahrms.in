@@ -91,17 +91,37 @@ jobs:
           fi
 
       - name: Deploy to Hostinger VPS over SSH
-        uses: appleboy/ssh-action@v1.2.2
-        with:
-          host: ${{ secrets.VPS_HOST }}
-          username: ${{ secrets.VPS_USER }}
-          key: ${{ secrets.VPS_SSH_KEY }}
-          port: ${{ secrets.VPS_PORT || 22 }}
-          command_timeout: 15m
-          script: |
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_PORT: ${{ secrets.VPS_PORT }}
+          VPS_APP_DIR: ${{ secrets.VPS_APP_DIR }}
+          DEPLOY_MODE: ${{ inputs.deploy_mode || vars.DEPLOY_MODE || 'docker' }}
+        run: |
+          set -euo pipefail
+          HOST="$(printf '%s' "$VPS_HOST" | tr -d ' \t\r\n')"
+          USER="$(printf '%s' "$VPS_USER" | tr -d ' \t\r\n')"
+          PORT="$(printf '%s' "${VPS_PORT:-22}" | tr -d ' \t\r\n')"
+          APP_DIR="$(printf '%s' "$VPS_APP_DIR" | tr -d '\r\n' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"
+          MODE="$(printf '%s' "$DEPLOY_MODE" | tr -d ' \t\r\n')"
+
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+          printf '%s\n' "$VPS_SSH_KEY" | tr -d '\r' > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+
+          ssh -4 -i ~/.ssh/deploy_key -p "$PORT" \
+            -o BatchMode=yes \
+            -o ConnectTimeout=45 \
+            -o ServerAliveInterval=15 \
+            -o ServerAliveCountMax=40 \
+            -o StrictHostKeyChecking=accept-new \
+            "$USER@$HOST" \
+            "bash -s -- $(printf '%q %q' "$APP_DIR" "$MODE")" <<'REMOTE_EOF'
             set -euo pipefail
-            APP_DIR="${{ secrets.VPS_APP_DIR }}"
-            MODE="${{ inputs.deploy_mode || vars.DEPLOY_MODE || 'docker' }}"
+            APP_DIR="$1"
+            MODE="$2"
             cd "$APP_DIR"
 
             git fetch origin main
@@ -142,3 +162,4 @@ jobs:
 
             echo "Health check failed after 60s."
             exit 1
+          REMOTE_EOF
