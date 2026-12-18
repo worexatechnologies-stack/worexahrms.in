@@ -75,7 +75,6 @@ export class DashboardService {
       recentWfhRaw,
       payrollsRaw,
       recentAuditRaw,
-      openTicketsCount,
       openJobsCount,
     ] = await Promise.all([
       this.prisma.user.findMany({
@@ -188,9 +187,6 @@ export class DashboardService {
         where: { companyId: user.companyId },
         orderBy: { createdAt: 'desc' },
         take: 60,
-      }),
-      this.prisma.helpdeskTicket.count({
-        where: { companyId: user.companyId, status: { in: ['open', 'in_progress'] } },
       }),
       this.prisma.jobPosting.count({
         where: { companyId: user.companyId, status: 'open' },
@@ -398,7 +394,6 @@ export class DashboardService {
         present_today: hrOverview.present_today || 0,
         departments_count: (hrOverview.department_summary || []).length,
         pending_approvals: pendingApprovalsTotal,
-        open_tickets: openTicketsCount,
         open_jobs: openJobsCount,
         monthly_basic_payroll: monthlySalaryBaseline,
         monthly_payroll_total: latestMonthPayrollTotal,

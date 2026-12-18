@@ -388,15 +388,6 @@ export const performanceAPI = {
   submitReview: (data: any) => api.post('/performance/reviews/submit', data),
 };
 
-export const helpdeskAPI = {
-  stats: () => api.get('/helpdesk/stats'),
-  listTickets: (params?: any) => api.get('/helpdesk/tickets', { params }),
-  createTicket: (data: any) => api.post('/helpdesk/tickets', data),
-  updateTicket: (id: string, data: any) => api.put(`/helpdesk/tickets/${id}`, data),
-  addComment: (id: string, comment: string) =>
-    api.post(`/helpdesk/tickets/${id}/comments`, { comment }),
-};
-
 export const activityLogsAPI = {
   list: (params: Record<string, any> = {}) => api.get('/activity-logs', { params }),
 };

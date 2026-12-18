@@ -27,7 +27,7 @@ import {
   CalendarDays, Receipt, Bell, LogOut, Menu, X,
   Search, BookUser, Building2,
   Settings, Home, ChevronRight,
-  Sun, Moon, Headset, ClipboardCheck, Crown
+  Sun, Moon, ClipboardCheck, Crown
 } from 'lucide-react'
 import { cleanNotificationMessage } from '@/features/notifications/utils/cleanNotificationMessage'
 import { notificationService } from '@/features/notifications/services/notificationService'
@@ -73,7 +73,6 @@ const hrNavGroups = [
   {
     title: 'Platform & Audit',
     items: [
-      { to: '/helpdesk', label: 'IT Helpdesk', Icon: Headset },
       { to: '/letters', label: 'HR Letters', Icon: FileText },
       { to: '/holidays', label: 'Holiday Calendar', Icon: CalendarDays, requireNotViyana: true },
     ],
@@ -105,7 +104,6 @@ const ceoNavGroups = [
   {
     title: 'Platform & Audit',
     items: [
-      { to: '/helpdesk', label: 'IT Helpdesk', Icon: Headset },
       { to: '/holidays', label: 'Holiday Calendar', Icon: CalendarDays, requireNotViyana: true },
     ],
   },
@@ -133,7 +131,6 @@ const empNavGroups = [
     title: 'Finance, Support & Directory',
     items: [
       { to: '/payslips', label: 'Salary Payslips', Icon: Receipt },
-      { to: '/helpdesk', label: 'IT Helpdesk', Icon: Headset },
       { to: '/directory', label: 'Team Directory', Icon: BookUser },
     ],
   },
@@ -152,7 +149,6 @@ const NAV_SEARCH_KEYWORDS: Record<string, string[]> = {
   '/wfh': ['wfh', 'remote', 'work from home', 'hybrid'],
   '/attendance': ['attendance', 'check in', 'clock in', 'late', 'absent', 'present', 'shift'],
   '/attendance-sheet': ['daily update', 'attendance sheet', 'task', 'work update'],
-  '/helpdesk': ['helpdesk', 'ticket', 'tickets', 'it', 'support', 'laptop', 'vpn'],
   '/letters': ['letter', 'letters', 'offer', 'experience', 'termination', 'certificate'],
   '/holidays': ['holiday', 'holidays', 'calendar', 'festival'],
   '/directory': ['directory', 'colleague', 'colleagues', 'team', 'people'],

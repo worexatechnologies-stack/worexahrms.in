@@ -49,7 +49,6 @@ const CATEGORY_OPTIONS = [
   { value: 'payroll', label: 'Payroll' },
   { value: 'employee', label: 'Employees' },
   { value: 'auth', label: 'Security & Auth' },
-  { value: 'helpdesk', label: 'Helpdesk' },
   { value: 'system', label: 'System' },
 ];
 
@@ -61,7 +60,6 @@ const CATEGORY_BADGES: Record<string, { label: string; color: string; bg: string
   auth: { label: 'Security & Auth', color: '#7c3aed', bg: '#f5f3ff' },
   payroll: { label: 'Payroll', color: '#0284c7', bg: '#e0f2fe' },
   employee: { label: 'People & Org', color: '#4f46e5', bg: '#eef2ff' },
-  helpdesk: { label: 'IT Helpdesk', color: '#be185d', bg: '#fdf2f8' },
   system: { label: 'System', color: '#64748b', bg: '#f1f5f9' },
 };
 
@@ -78,7 +76,6 @@ function getActivityCategory(log: any) {
   if (t.includes('login') || t.includes('password') || t.includes('auth') || t.includes('security')) return CATEGORY_BADGES.auth;
   if (t.includes('payroll') || t.includes('salary') || t.includes('payslip')) return CATEGORY_BADGES.payroll;
   if (t.includes('employee') || t.includes('onboarding')) return CATEGORY_BADGES.employee;
-  if (t.includes('helpdesk') || t.includes('ticket')) return CATEGORY_BADGES.helpdesk;
   return CATEGORY_BADGES.system;
 }
 

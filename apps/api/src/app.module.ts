@@ -28,7 +28,6 @@ import { LeaveManagementModule } from './modules/leave-management/leave-manageme
 import { PayrollModule } from './modules/payroll/payroll.module';
 import { RecruitmentModule } from './modules/recruitment/recruitment.module';
 import { PerformanceModule } from './modules/performance/performance.module';
-import { HelpdeskModule } from './modules/helpdesk/helpdesk.module';
 import { AttendanceModule } from './modules/attendance/attendance.module';
 import { AttendanceSheetModule } from './modules/attendance-sheet/attendance-sheet.module';
 import { ReportsModule } from './modules/reports/reports.module';
@@ -81,7 +80,6 @@ const security = getSecurityConfig();
     PayrollModule,
     RecruitmentModule,
     PerformanceModule,
-    HelpdeskModule,
     AttendanceModule,
     AttendanceSheetModule,
     ReportsModule,

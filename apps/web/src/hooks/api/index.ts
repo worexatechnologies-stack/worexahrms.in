@@ -692,34 +692,6 @@ export const useDeleteGoalMutation = createApiMutation<string, any>({
   invalidateTags: ['Performance'],
 });
 
-// Helpdesk
-export const useGetTicketStatsQuery = createApiQuery<void, any>({
-  tag: 'Helpdesk',
-  buildRequest: () => ({ url: '/helpdesk/stats' }),
-});
-
-export const useGetTicketsQuery = createApiQuery<any, any>({
-  tag: 'Helpdesk',
-  buildRequest: (params = {}) => ({ url: '/helpdesk/tickets', params: params || {} }),
-});
-
-export const useCreateTicketMutation = createApiMutation<any, any>({
-  buildRequest: (data) => ({ url: '/helpdesk/tickets', method: 'POST', data }),
-  invalidateTags: ['Helpdesk'],
-});
-
-export const useUpdateTicketMutation = createApiMutation<
-  { id: string; data?: any; [k: string]: any },
-  any
->({
-  buildRequest: ({ id, data, ...rest }) => ({
-    url: `/helpdesk/tickets/${id}`,
-    method: 'PUT',
-    data: data ?? rest,
-  }),
-  invalidateTags: ['Helpdesk'],
-});
-
 // Onboarding Workflow (HR + ESS)
 export const useGetOnboardingDashboardQuery = createApiQuery<void, any>({
   tag: 'Onboarding',

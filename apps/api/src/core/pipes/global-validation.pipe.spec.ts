@@ -18,7 +18,6 @@ import { ListReviewsQueryDto } from '../../modules/performance/application/dto/p
 import { GoogleCallbackQueryDto } from '../../modules/auth/application/dto/auth.dto';
 import { UpdateHrLetterDto } from '../../modules/documents/application/dto/documents.dto';
 import { CreateCandidateDto } from '../../modules/recruitment/application/dto/recruitment.dto';
-import { CreateHelpdeskTicketDto } from '../../modules/helpdesk/application/dto/helpdesk.dto';
 
 describe('Global ValidationPipe Strictness', () => {
   const pipe = createGlobalValidationPipe();
@@ -305,7 +304,7 @@ describe('Global ValidationPipe Strictness', () => {
       ).rejects.toThrow(BadRequestException);
     });
 
-    it('accepts optional UI fields in UpdateHrLetterDto, CreateCandidateDto, and CreateHelpdeskTicketDto', async () => {
+    it('accepts optional UI fields in UpdateHrLetterDto and CreateCandidateDto', async () => {
       const letterDto = (await pipe.transform(
         {
           employee_id: '11111111-1111-4111-8111-111111111111',
@@ -330,18 +329,6 @@ describe('Global ValidationPipe Strictness', () => {
         meta(CreateCandidateDto),
       )) as CreateCandidateDto;
       expect(candidateDto.stage).toBe('applied');
-
-      const ticketDto = (await pipe.transform(
-        {
-          subject: 'Laptop Charger Replacement',
-          category: 'it_support',
-          priority: 'medium',
-          description: 'Need a spare USB-C charger.',
-          status: 'open',
-        },
-        meta(CreateHelpdeskTicketDto),
-      )) as CreateHelpdeskTicketDto;
-      expect(ticketDto.status).toBe('open');
     });
   });
 });

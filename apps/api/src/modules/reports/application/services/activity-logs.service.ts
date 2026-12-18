@@ -51,7 +51,6 @@ function classifyEventCategory(rawValue?: string | null): string {
   if (ev.includes('employee') || ev.includes('onboarding') || ev.includes('department')) {
     return 'employee';
   }
-  if (ev.includes('helpdesk') || ev.includes('ticket')) return 'helpdesk';
   if (
     ev.includes('auth') ||
     ev.includes('login') ||

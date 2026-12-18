@@ -26,7 +26,6 @@ export type QueryTag =
   | 'ActivityLogs'
   | 'Recruitment'
   | 'Performance'
-  | 'Helpdesk'
   | 'AttendanceSheet'
   | 'Onboarding'
   | 'Documents';
