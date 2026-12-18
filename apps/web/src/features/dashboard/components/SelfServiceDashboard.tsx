@@ -1,7 +1,7 @@
 'use client';
 
 import React, { memo } from 'react';
-import { useState, useEffect, useMemo, useRef, useCallback } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import { createPortal } from 'react-dom'
 import { useRouter } from 'next/navigation';
 import { useAuth, useToast } from '@/App'
@@ -12,25 +12,18 @@ import {
 } from '@/hooks/api'
 import {
   ArrowRight, Clock3, FileText,
-  X, MapPin, Coffee, CheckCircle2,
+  X, Coffee, CheckCircle2,
   AlertCircle, Play, TrendingUp,
-  Sun, Moon, Sunrise, Sunset, Radio, Zap, RefreshCw
+  Sun, Moon, Sunrise, Sunset, Radio, Zap
 } from 'lucide-react'
 import useAttendanceTimer, { parseServerDate } from '@/features/attendance/hooks/useAttendanceTimer'
 import WelcomeTour from '@/features/auth/components/WelcomeTour'
 import AttendanceShiftHub from '@/features/attendance/components/AttendanceShiftHub'
 import {
   DEFAULT_ATTENDANCE_SETTINGS,
-  DEFAULT_GEOFENCE_RADIUS_METERS,
-  DEFAULT_OFFICE_LOCATION,
   DEFAULT_REQUIRED_WORK_SECONDS,
   MAX_MONTHLY_LATE_CHECKIN_REQUESTS,
 } from '@hrms/shared'
-import {
-  evaluateOfficeGeofence,
-  formatGeofenceDistance,
-} from '@hrms/shared-utils'
-import { requestLocationWithStatus, GeoCoordinates } from '@/utils/geoLocation'
 import {
   fmtTime,
   mergeAttendanceSettings,
@@ -148,11 +141,6 @@ export default function SelfServiceDashboard() {
   const [showCheckoutModal, setShowCheckoutModal] = useState(false)
   const [showEarlyCheckoutModal, setShowEarlyCheckoutModal] = useState(false)
   const [earlyCheckoutReason, setEarlyCheckoutReason] = useState('')
-  const [checkinLocation, setCheckinLocation] = useState<GeoCoordinates | null>(null)
-  const [locatingCheckin, setLocatingCheckin] = useState(false)
-  const locatingRef = useRef(false)
-  const [locationError, setLocationError] = useState<string | null>(null)
-  const [geofenceAlert, setGeofenceAlert] = useState<string | null>(null)
   const [showBreakModal, setShowBreakModal] = useState(false)
   const [breakMinutes, setBreakMinutes] = useState(15)
   const [breakReason, setBreakReason] = useState('')
@@ -325,146 +313,12 @@ export default function SelfServiceDashboard() {
   const hasPendingToday = Boolean(lateQuota.has_pending_today ?? lateQuota.requested_today)
   const lateLimitReached =
     isPastCheckinClose && !hasPendingToday && Number(lateQuota.remaining ?? 0) <= 0
-  const officeLocations = useMemo(() => {
-    const list = Array.isArray(rawSettings?.office_locations)
-      ? rawSettings.office_locations
-      : []
-    return list.length > 0 ? list : [{ ...DEFAULT_OFFICE_LOCATION }]
-  }, [rawSettings?.office_locations])
 
-  const geofenceRadius = useMemo(() => {
-    const r = Number(rawSettings?.geofence_radius_meters)
-    return Number.isFinite(r) && r > 0 ? r : DEFAULT_GEOFENCE_RADIUS_METERS
-  }, [rawSettings?.geofence_radius_meters])
-
-  const geofenceCheck = useMemo(() => {
-    if (isWfh || !checkinLocation) return null
-    return evaluateOfficeGeofence(
-      checkinLocation.lat,
-      checkinLocation.lng,
-      officeLocations,
-      geofenceRadius,
-    )
-  }, [isWfh, checkinLocation, officeLocations, geofenceRadius])
-
-  const captureCheckinLocation = useCallback(async (isManualRetry = false): Promise<GeoCoordinates | null> => {
-    if (locatingRef.current) return null
-    locatingRef.current = true
-    setLocatingCheckin(true)
-    setLocationError(null)
-    setGeofenceAlert(null)
-    const startedAt = Date.now()
-    try {
-      const result = await requestLocationWithStatus()
-      if (isManualRetry) {
-        const elapsed = Date.now() - startedAt
-        if (elapsed < 280) {
-          await new Promise((resolve) => setTimeout(resolve, 280 - elapsed))
-        }
-      }
-      if (!result.coords) {
-        const errMsg =
-          result.errorMessage ||
-          'Location access is required to clock in. Please go to the office and enable GPS location.'
-        setCheckinLocation(null)
-        setLocationError(errMsg)
-        if (isManualRetry) {
-          toast(errMsg, 'error')
-        }
-        return null
-      }
-      setCheckinLocation(result.coords)
-      if (!isWfh) {
-        const evalRes = evaluateOfficeGeofence(
-          result.coords.lat,
-          result.coords.lng,
-          officeLocations,
-          geofenceRadius,
-        )
-        if (!evalRes.withinGeofence && evalRes.nearestOffice && evalRes.distanceMeters !== null) {
-          const distLabel = formatGeofenceDistance(evalRes.distanceMeters)
-          const alertMsg = `You are ${distLabel} away from ${evalRes.nearestOffice.name}. Please go to the office and clock in within ${evalRes.radiusMeters} meters.`
-          setGeofenceAlert(alertMsg)
-          if (isManualRetry) {
-            toast(alertMsg, 'error')
-          }
-          return result.coords
-        }
-      }
-      if (isManualRetry) {
-        toast('Location verified successfully.', 'success')
-      }
-      return result.coords
-    } finally {
-      locatingRef.current = false
-      setLocatingCheckin(false)
-    }
-  }, [isWfh, officeLocations, geofenceRadius, toast])
-
-  useEffect(() => {
-    if (!showCheckinModal || isWfh || typeof navigator === 'undefined' || !navigator.permissions?.query) {
-      return
-    }
-    let cancelled = false
-    let permStatus: PermissionStatus | null = null
-
-    navigator.permissions
-      .query({ name: 'geolocation' as PermissionName })
-      .then((status) => {
-        if (cancelled) return
-        permStatus = status
-        status.onchange = () => {
-          if (!cancelled && status.state === 'granted') {
-            void captureCheckinLocation(false)
-          }
-        }
-      })
-      .catch(() => {})
-
-    return () => {
-      cancelled = true
-      if (permStatus) {
-        permStatus.onchange = null
-      }
-    }
-  }, [showCheckinModal, isWfh, captureCheckinLocation])
-
-  const prepareCheckin = async () => {
+  const prepareCheckin = () => {
     setShowCheckinModal(true)
-    await captureCheckinLocation(false)
   }
 
   const confirmCheckin = async () => {
-    let activeLoc = checkinLocation
-    if (!isWfh && !activeLoc) {
-      activeLoc = await captureCheckinLocation(false)
-    }
-
-    if (!isWfh && !activeLoc) {
-      const msg =
-        locationError ||
-        'Location access is required to clock in. Please go to the office and enable location access.'
-      setLocationError(msg)
-      toast(msg, 'error')
-      return
-    }
-
-    if (!isWfh && activeLoc) {
-      const evalRes = evaluateOfficeGeofence(
-        activeLoc.lat,
-        activeLoc.lng,
-        officeLocations,
-        geofenceRadius,
-      )
-      if (!evalRes.withinGeofence && evalRes.nearestOffice && evalRes.distanceMeters !== null) {
-        const distLabel = formatGeofenceDistance(evalRes.distanceMeters)
-        const alertMsg = `You are ${distLabel} away from ${evalRes.nearestOffice.name}. Go to the office and clock in within ${evalRes.radiusMeters} meters.`
-        setGeofenceAlert(alertMsg)
-        toast(alertMsg, 'error')
-        return
-      }
-    }
-
     const payload: any = {
       work_mode: isWfh ? 'wfh' : 'office',
       device: navigator.userAgent || '',
@@ -473,11 +327,6 @@ export default function SelfServiceDashboard() {
       language: navigator.language || '',
       screen: `${window.screen?.width || 0}x${window.screen?.height || 0}`,
       timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || '',
-    }
-    if (activeLoc) {
-      payload.lat = activeLoc.lat
-      payload.lng = activeLoc.lng
-      payload.accuracy = Math.round(activeLoc.accuracy || 0)
     }
 
     try {
@@ -492,9 +341,6 @@ export default function SelfServiceDashboard() {
       await refreshDashboard()
     } catch (error: any) {
       const msg = error?.data?.message || error?.message || 'Unable to mark attendance.'
-      if (!isWfh && /office|meter|location/i.test(msg)) {
-        setGeofenceAlert(msg)
-      }
       toast(msg, 'error')
     }
   }
@@ -991,7 +837,7 @@ export default function SelfServiceDashboard() {
       {showCheckinModal && typeof document !== 'undefined' && createPortal(
         <div
           className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm"
-          onClick={() => !checkingIn && !locatingCheckin && setShowCheckinModal(false)}
+          onClick={() => !checkingIn && setShowCheckinModal(false)}
         >
           <div
             onClick={e => e.stopPropagation()}
@@ -1003,7 +849,7 @@ export default function SelfServiceDashboard() {
               </h2>
               <button
                 type="button"
-                onClick={() => !checkingIn && !locatingCheckin && setShowCheckinModal(false)}
+                onClick={() => !checkingIn && setShowCheckinModal(false)}
                 className="p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
               >
                 <X size={18} />
@@ -1013,73 +859,8 @@ export default function SelfServiceDashboard() {
             <p className="text-sm text-slate-600 dark:text-slate-300">
               {isWfh
                 ? 'Ready to begin your WFH workday? Your start time and device will be recorded.'
-                : `Ready to begin your workday? You must be within ${geofenceRadius} meters of ${officeLocations[0]?.name || 'the office'} to clock in.`}
+                : 'Ready to begin your workday? Your start time and device will be recorded.'}
             </p>
-
-            {locatingCheckin && (
-              <div className="flex items-center gap-2 text-xs text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-950/40 p-3 rounded-xl border border-blue-200/70 dark:border-blue-800/60">
-                <MapPin size={14} className="shrink-0 animate-pulse" />
-                <span>Checking your current location against the office geofence...</span>
-              </div>
-            )}
-
-            {!locatingCheckin && !isWfh && locationError && (
-              <div
-                role="alert"
-                className="flex flex-col gap-2.5 text-xs text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/40 p-3.5 rounded-xl border border-rose-200 dark:border-rose-800/70"
-              >
-                <div className="flex items-start gap-2">
-                  <AlertCircle size={15} className="shrink-0 mt-0.5" />
-                  <span className="font-medium leading-relaxed">{locationError}</span>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => void captureCheckinLocation(true)}
-                  disabled={locatingCheckin || checkingIn}
-                  className="self-start inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white dark:bg-rose-950/80 border border-rose-200 dark:border-rose-700/80 text-[11px] font-semibold text-rose-700 dark:text-rose-200 hover:bg-rose-100/70 dark:hover:bg-rose-900/60 disabled:opacity-50 transition-colors cursor-pointer"
-                >
-                  <RefreshCw size={12} className={locatingCheckin ? 'animate-spin' : ''} />
-                  <span>Retry location check</span>
-                </button>
-              </div>
-            )}
-
-            {!locatingCheckin && !isWfh && geofenceAlert && (
-              <div
-                role="alert"
-                className="flex flex-col gap-2.5 text-xs text-rose-800 dark:text-rose-200 bg-rose-50 dark:bg-rose-950/50 p-3.5 rounded-xl border border-rose-300 dark:border-rose-800"
-              >
-                <div className="flex items-start gap-2">
-                  <AlertCircle size={16} className="shrink-0 mt-0.5 text-rose-600 dark:text-rose-400" />
-                  <div>
-                    <p className="font-bold text-rose-800 dark:text-rose-200">
-                      Clock-In Blocked — Outside Office Area
-                    </p>
-                    <p className="mt-0.5 leading-relaxed">{geofenceAlert}</p>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => void captureCheckinLocation(true)}
-                  disabled={locatingCheckin || checkingIn}
-                  className="self-start inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white dark:bg-rose-950/80 border border-rose-200 dark:border-rose-700/80 text-[11px] font-semibold text-rose-700 dark:text-rose-200 hover:bg-rose-100/70 dark:hover:bg-rose-900/60 disabled:opacity-50 transition-colors cursor-pointer"
-                >
-                  <RefreshCw size={12} className={locatingCheckin ? 'animate-spin' : ''} />
-                  <span>Refresh location</span>
-                </button>
-              </div>
-            )}
-
-            {!locatingCheckin && checkinLocation && (isWfh || geofenceCheck?.withinGeofence) && (
-              <div className="flex items-center gap-2 text-xs text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 p-3 rounded-xl border border-emerald-200/70 dark:border-emerald-800/60">
-                <MapPin size={14} className="shrink-0" />
-                <span>
-                  {isWfh
-                    ? 'WFH location captured successfully'
-                    : `Verified inside ${geofenceCheck?.nearestOffice?.name || 'office'} (${Math.round(geofenceCheck?.distanceMeters || 0)}m away)`}
-                </span>
-              </div>
-            )}
 
             {isBeforeCheckinOpen && (
               <div
@@ -1137,14 +918,12 @@ export default function SelfServiceDashboard() {
               <button
                 type="button"
                 onClick={confirmCheckin}
-                disabled={checkingIn || locatingCheckin || lateLimitReached || isBeforeCheckinOpen}
+                disabled={checkingIn || lateLimitReached || isBeforeCheckinOpen}
                 className="flex-1 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-semibold text-xs sm:text-sm shadow-xs cursor-pointer"
               >
                 {checkingIn
                   ? 'Submitting...'
-                  : locatingCheckin
-                    ? 'Locating...'
-                    : isBeforeCheckinOpen
+                  : isBeforeCheckinOpen
                       ? `Opens at ${fmtTime(checkinOpenHm)}`
                       : lateLimitReached
                         ? 'Monthly Limit Reached'

@@ -150,7 +150,7 @@ const NAV_SEARCH_KEYWORDS: Record<string, string[]> = {
   '/ess-onboarding': ['onboarding', 'profile', 'ess', 'documents'],
   '/leaves': ['leave', 'leaves', 'pto', 'vacation', 'sick', 'casual', 'unpaid', 'lop', 'time off'],
   '/wfh': ['wfh', 'remote', 'work from home', 'hybrid'],
-  '/attendance': ['attendance', 'check in', 'clock in', 'late', 'absent', 'present', 'geofence', 'shift'],
+  '/attendance': ['attendance', 'check in', 'clock in', 'late', 'absent', 'present', 'shift'],
   '/attendance-sheet': ['daily update', 'attendance sheet', 'task', 'work update'],
   '/helpdesk': ['helpdesk', 'ticket', 'tickets', 'it', 'support', 'laptop', 'vpn'],
   '/letters': ['letter', 'letters', 'offer', 'experience', 'termination', 'certificate'],

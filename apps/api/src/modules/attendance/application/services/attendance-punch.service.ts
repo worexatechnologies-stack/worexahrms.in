@@ -12,14 +12,8 @@ import * as crypto from 'crypto';
 import {
   ALLOWED_ATTENDANCE_STATUSES,
   ALLOWED_BREAK_MINUTES,
-  DEFAULT_GEOFENCE_RADIUS_METERS,
-  DEFAULT_OFFICE_LOCATION,
   DEFAULT_REQUIRED_WORK_SECONDS,
 } from '@hrms/shared';
-import {
-  evaluateOfficeGeofence,
-  formatGeofenceDistance,
-} from '@hrms/shared-utils';
 import {
   buildMonthlyAttendanceMatrixWorkbookBuffer,
   MonthlyAttendanceCode,
@@ -423,9 +417,6 @@ export class AttendancePunchService {
 
     if (data.office_locations !== undefined) {
       const locs = Array.isArray(data.office_locations) ? data.office_locations : [];
-      if (locs.length === 0) {
-        throw new BadRequestException('At least one valid office location is required.');
-      }
       if (locs.length > 20) {
         throw new BadRequestException('Maximum 20 office locations allowed.');
       }
@@ -880,84 +871,6 @@ export class AttendancePunchService {
     return { date: today, daily_task_update: taskUpdate };
   }
 
-  private assertWithinOfficeGeofence(cfg: any, body: Record<string, any>): void {
-    const officeLocations =
-      Array.isArray(cfg?.office_locations) && cfg.office_locations.length > 0
-        ? cfg.office_locations
-        : [{ ...DEFAULT_OFFICE_LOCATION }];
-    const radiusMeters =
-      Number(cfg?.geofence_radius_meters) > 0
-        ? Number(cfg.geofence_radius_meters)
-        : DEFAULT_GEOFENCE_RADIUS_METERS;
-
-    const lat =
-      body?.lat !== undefined && body?.lat !== null && body?.lat !== ''
-        ? Number(body.lat)
-        : NaN;
-    const lng =
-      body?.lng !== undefined && body?.lng !== null && body?.lng !== ''
-        ? Number(body.lng)
-        : NaN;
-
-    if (
-      !Number.isFinite(lat) ||
-      !Number.isFinite(lng) ||
-      lat < -90 ||
-      lat > 90 ||
-      lng < -180 ||
-      lng > 180 ||
-      (lat === 0 && lng === 0)
-    ) {
-      throw new BadRequestException({
-        message:
-          'Location access is required to clock in. Please go to the office and enable GPS/location access.',
-        errors: {
-          geofence: [
-            'Current GPS coordinates are required within the 50m office geofence.',
-          ],
-        },
-        code: 'LOCATION_REQUIRED',
-      });
-    }
-
-    if (
-      body?.accuracy !== undefined &&
-      body?.accuracy !== null &&
-      body?.accuracy !== ''
-    ) {
-      const acc = Number(body.accuracy);
-      if (!Number.isFinite(acc) || acc < 0 || acc > 5000) {
-        throw new BadRequestException({
-          message:
-            'GPS accuracy is too low or invalid to verify office attendance. Please enable high-accuracy location and try again.',
-          errors: {
-            geofence: [
-              'Accurate GPS fix (<= 5000m reported accuracy) is required to clock in.',
-            ],
-          },
-          code: 'LOCATION_ACCURACY_LOW',
-        });
-      }
-    }
-
-    const evaluation = evaluateOfficeGeofence(lat, lng, officeLocations, radiusMeters);
-    if (!evaluation.withinGeofence && evaluation.nearestOffice && evaluation.distanceMeters !== null) {
-      const distLabel = formatGeofenceDistance(evaluation.distanceMeters);
-      throw new BadRequestException({
-        message: `You are ${distLabel} away from ${evaluation.nearestOffice.name}. Please go to the office and clock in within ${evaluation.radiusMeters} meters.`,
-        errors: {
-          geofence: [
-            `Outside ${evaluation.radiusMeters}m office radius (${distLabel} from ${evaluation.nearestOffice.name}). Go to the office and clock in.`,
-          ],
-        },
-        code: 'OUTSIDE_OFFICE_GEOFENCE',
-        distance_meters: Math.round(evaluation.distanceMeters),
-        allowed_radius_meters: evaluation.radiusMeters,
-        office_name: evaluation.nearestOffice.name,
-      });
-    }
-  }
-
   async checkin(user: AuthenticatedUser, body: Record<string, any>, ua: string) {
     if (isManagementRole(user.role)) throw new ForbiddenException('Management accounts cannot check in or out.');
 
@@ -1034,10 +947,6 @@ export class AttendancePunchService {
       if (now < openDt) {
         throw new BadRequestException(`Check-in window not open yet. Opens at ${cfg.checkin_open} IST.`);
       }
-    }
-
-    if (mode === 'office') {
-      this.assertWithinOfficeGeofence(cfg, body);
     }
 
     const device = this.deviceSummary(body, ua);

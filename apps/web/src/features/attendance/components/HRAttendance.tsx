@@ -404,10 +404,6 @@ export default function HrAttendance() {
       absence_mark_after: hhmm(merged.absence_mark_after, DEFAULT_CFG.absence_mark_after),
       lunch_duration_min: numOr(merged.lunch_duration_min, DEFAULT_CFG.lunch_duration_min),
       evening_duration_min: numOr(merged.evening_duration_min, DEFAULT_CFG.evening_duration_min),
-      geofence_radius_meters: Number(merged.geofence_radius_meters ?? DEFAULT_CFG.geofence_radius_meters) || 50,
-      office_locations: Array.isArray(merged.office_locations)
-        ? merged.office_locations.map((l: any) => ({ name: l?.name || '', lat: l?.lat ?? '', lng: l?.lng ?? '' }))
-        : [...DEFAULT_CFG.office_locations],
     }
   }, [])
 
@@ -657,31 +653,6 @@ export default function HrAttendance() {
       }
     }
 
-    const radius = Number(cfg.geofence_radius_meters)
-    if (!Number.isFinite(radius) || radius < 10 || radius > 5000) {
-      toast('Geofence radius must be between 10 and 5000 meters.', 'error')
-      return
-    }
-
-    const rawLocations = Array.isArray(cfg.office_locations) ? cfg.office_locations : []
-    const cleanedLocations: Array<{ name: string; lat: number; lng: number }> = []
-    for (const loc of rawLocations) {
-      const name = String(loc?.name || '').trim()
-      const latEmpty = loc?.lat === '' || loc?.lat === null || loc?.lat === undefined
-      const lngEmpty = loc?.lng === '' || loc?.lng === null || loc?.lng === undefined
-      const lat = Number(loc?.lat)
-      const lng = Number(loc?.lng)
-      if (!name || latEmpty || lngEmpty || !Number.isFinite(lat) || !Number.isFinite(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180 || (lat === 0 && lng === 0)) {
-        toast('Each office location needs a name and valid latitude / longitude.', 'error')
-        return
-      }
-      cleanedLocations.push({ name, lat, lng })
-    }
-    if (cleanedLocations.length === 0) {
-      toast('At least one office location is required for geofencing.', 'error')
-      return
-    }
-
     const payload = {
       checkin_open: checkinOpen,
       late_after: lateAfter,
@@ -696,8 +667,6 @@ export default function HrAttendance() {
       evening_duration_min: Math.max(0, Math.min(60, Number.isFinite(eveningDur) ? Math.trunc(eveningDur) : 30)),
       absence_mark_after: absenceAfter,
       auto_presence_pause_enabled: false,
-      geofence_radius_meters: Math.round(radius),
-      office_locations: cleanedLocations,
     }
 
     setSaving(true)
@@ -892,7 +861,7 @@ export default function HrAttendance() {
                     Attendance Rules &amp; Timing Policies
                   </h3>
                   <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 mb-0 leading-snug">
-                    Configure check-in windows, break policies, and office geofence locations
+                    Configure check-in windows and break policies
                   </p>
                 </div>
               </div>
@@ -1143,106 +1112,6 @@ export default function HrAttendance() {
                 )}
               </div>
 
-              {/* Office Locations (Geofencing) */}
-              <section className="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-slate-50/75 dark:bg-slate-900/50 p-4 flex flex-col gap-3">
-                <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-slate-200/80 dark:border-slate-800">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <span className="w-7 h-7 rounded-lg bg-blue-50 dark:bg-blue-950/60 border border-blue-200/70 dark:border-blue-800/70 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
-                      <MapPin size={15} />
-                    </span>
-                    <h4 className="text-[13px] font-extrabold text-slate-900 dark:text-white tracking-tight m-0">
-                      Office Locations (Geofencing)
-                    </h4>
-                  </div>
-
-                  <div className="flex items-center gap-2 shrink-0">
-                    <label className="inline-flex items-center gap-1.5 text-[11px] font-bold text-slate-600 dark:text-slate-300">
-                      <span>Radius (m)</span>
-                      <input
-                        type="number"
-                        min={10}
-                        max={5000}
-                        value={cfg.geofence_radius_meters ?? ''}
-                        onChange={e => setCfg(p => ({ ...p, geofence_radius_meters: e.target.value === '' ? '' : Number(e.target.value) }))}
-                        className="w-16 h-7 px-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0f172a] text-xs font-bold text-slate-900 dark:text-white text-center tabular-nums focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
-                      />
-                    </label>
-                    <button
-                      type="button"
-                      onClick={() => setCfg(p => ({ ...p, office_locations: [...(p.office_locations || []), { name: '', lat: '', lng: '' }] }))}
-                      className="h-7 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer transition-colors"
-                    >
-                      <Plus size={12} />
-                      <span>Add Location</span>
-                    </button>
-                  </div>
-                </div>
-
-                <div className="space-y-2">
-                  {(cfg.office_locations || []).map((loc, i) => (
-                    <div
-                      key={i}
-                      className="grid grid-cols-1 sm:grid-cols-[1fr_115px_115px_30px] gap-2 items-center bg-white dark:bg-[#0f172a] p-2 rounded-xl border border-slate-200/80 dark:border-slate-800"
-                    >
-                      <input
-                        className="h-8 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-900 text-xs font-medium text-slate-900 dark:text-white focus:outline-none focus:border-blue-500 min-w-0"
-                        placeholder="Office Name (e.g. HQ Bengaluru)"
-                        value={loc.name || ''}
-                        onChange={e => {
-                          const arr = [...(cfg.office_locations || [])]
-                          arr[i] = { ...arr[i], name: e.target.value }
-                          setCfg(p => ({ ...p, office_locations: arr }))
-                        }}
-                      />
-                      <input
-                        type="number"
-                        step="any"
-                        className="h-8 px-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-900 text-xs font-mono text-slate-900 dark:text-white focus:outline-none focus:border-blue-500 min-w-0"
-                        placeholder="Latitude"
-                        value={loc.lat ?? ''}
-                        onChange={e => {
-                          const arr = [...(cfg.office_locations || [])]
-                          arr[i] = { ...arr[i], lat: e.target.value }
-                          setCfg(p => ({ ...p, office_locations: arr }))
-                        }}
-                      />
-                      <input
-                        type="number"
-                        step="any"
-                        className="h-8 px-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-900 text-xs font-mono text-slate-900 dark:text-white focus:outline-none focus:border-blue-500 min-w-0"
-                        placeholder="Longitude"
-                        value={loc.lng ?? ''}
-                        onChange={e => {
-                          const arr = [...(cfg.office_locations || [])]
-                          arr[i] = { ...arr[i], lng: e.target.value }
-                          setCfg(p => ({ ...p, office_locations: arr }))
-                        }}
-                      />
-                      <button
-                        type="button"
-                        aria-label="Remove location"
-                        disabled={(cfg.office_locations || []).length <= 1}
-                        title={(cfg.office_locations || []).length <= 1 ? 'At least one office location is required' : 'Remove location'}
-                        onClick={() => {
-                          const arr = [...(cfg.office_locations || [])]
-                          if (arr.length <= 1) return
-                          arr.splice(i, 1)
-                          setCfg(p => ({ ...p, office_locations: arr }))
-                        }}
-                        className="h-8 w-full sm:w-[30px] rounded-lg border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 dark:hover:bg-rose-950/70 disabled:opacity-40 disabled:cursor-not-allowed text-rose-600 dark:text-rose-400 flex items-center justify-center cursor-pointer transition-colors"
-                      >
-                        <X size={13} />
-                      </button>
-                    </div>
-                  ))}
-                  {(!cfg.office_locations || cfg.office_locations.length === 0) && (
-                    <div className="min-h-[64px] rounded-xl border border-dashed border-slate-200 dark:border-slate-800 flex items-center justify-center text-xs text-slate-400 dark:text-slate-500 px-3 py-4 text-center">
-                      No office locations configured.
-                    </div>
-                  )}
-                </div>
-              </section>
-
               {/* Active Policy Summary Bar */}
               <div className="rounded-xl border border-indigo-200/80 dark:border-indigo-900/60 bg-indigo-50/70 dark:bg-indigo-950/25 px-4 py-3 flex items-start gap-2.5 text-xs text-slate-700 dark:text-slate-200">
                 <Clock size={15} className="text-indigo-600 dark:text-indigo-400 shrink-0 mt-0.5" />
@@ -1266,9 +1135,6 @@ export default function HrAttendance() {
                       </span>
                     </>
                   )}
-                  <span>
-                    <strong className="text-slate-900 dark:text-white">Geofence:</strong> {(cfg.office_locations || []).length} office{(cfg.office_locations || []).length === 1 ? '' : 's'} · {cfg.geofence_radius_meters || 50}m
-                  </span>
                 </div>
               </div>
 
@@ -1537,26 +1403,14 @@ export default function HrAttendance() {
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 14 }}>
                 
-                {/* Location Select */}
+                {/* Location Input */}
                 <div className="form-group" style={{ margin: 0 }}>
-                  <label className="form-label" htmlFor="record-location" style={{ fontSize: '12px', fontWeight: 700 }}>Saved Office Location</label>
-                  <select className="form-select" id="record-location" value={form.checkin_location}
-                    onChange={e => {
-                      const loc = (cfg.office_locations || []).find(l => l.name === e.target.value)
-                      setForm(p => ({
-                        ...p,
-                        checkin_location: e.target.value,
-                        checkin_lat: loc ? String(loc.lat) : p.checkin_lat,
-                        checkin_lng: loc ? String(loc.lng) : p.checkin_lng,
-                      }))
-                    }}
+                  <label className="form-label" htmlFor="record-location" style={{ fontSize: '12px', fontWeight: 700 }}>Check-In Location</label>
+                  <input className="form-input" id="record-location" placeholder="e.g. Office HQ / Remote"
+                    value={form.checkin_location}
                     disabled={form.status === 'absent'}
-                    style={{ borderRadius: '10px' }}>
-                    <option value="">Select location...</option>
-                    {(cfg.office_locations || []).map(l => (
-                      <option key={l.name} value={l.name}>{l.name}</option>
-                    ))}
-                  </select>
+                    onChange={e => setForm(p => ({ ...p, checkin_location: e.target.value }))}
+                    style={{ borderRadius: '10px' }} />
                 </div>
 
                 {/* Latitude */}

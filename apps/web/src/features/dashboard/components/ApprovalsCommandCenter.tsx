@@ -109,7 +109,7 @@ function ApprovalsCommandCenter({
         key: 'wfh' as ApprovalChannelKey,
         label: 'Work From Home',
         shortLabel: 'WFH',
-        desc: 'Remote shifts & geofence requests',
+        desc: 'Remote shift requests',
         count: pendingWfh.length,
         list: pendingWfh,
         manage: '/wfh',

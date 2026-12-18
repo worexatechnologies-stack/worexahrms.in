@@ -308,22 +308,13 @@ describe('Full-Stack Nest HTTP Pipeline E2E (Auth, Attendance Punches, Payroll)'
         .send({ lat: 12.9716, lng: 77.5946 })
         .expect(403);
 
-      // 3. Employee outside geofence is rejected (400/403)
-      const outsideRes = await request(app.getHttpServer())
-        .post('/api/v1/attendance/checkin')
-        .set('Origin', TRUSTED_ORIGIN)
-        .set('Cookie', bobJar.header())
-        .set('X-CSRF-Token', bobJar.csrf())
-        .send({ lat: 28.6139, lng: 77.209, work_mode: 'office' });
-      expect([400, 403]).toContain(outsideRes.status);
-
-      // 4. Employee inside geofence punches in (201) -> AttendanceRecord saved in Postgres
+      // 3. Employee punches in without geofence restriction (201) -> AttendanceRecord saved in Postgres
       const checkinRes = await request(app.getHttpServer())
         .post('/api/v1/attendance/checkin')
         .set('Origin', TRUSTED_ORIGIN)
         .set('Cookie', bobJar.header())
         .set('X-CSRF-Token', bobJar.csrf())
-        .send({ lat: 12.9716, lng: 77.5946, work_mode: 'office' });
+        .send({ work_mode: 'office' });
       expect(checkinRes.status).toBe(201);
       expect(checkinRes.body.data.status).toBeTruthy();
 

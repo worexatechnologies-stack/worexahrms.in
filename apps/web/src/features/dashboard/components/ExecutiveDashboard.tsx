@@ -541,7 +541,7 @@ export default function ExecutiveDashboard() {
           icon={Laptop}
           label="Remote Fleet (WFH)"
           value={wfhCount}
-          subtext="Geofence & IP Guard Verified"
+          subtext="Remote Work Portal Verified"
           tone="cyan"
           onClick={() => {
             setModalSearch('')

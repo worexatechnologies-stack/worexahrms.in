@@ -12,11 +12,6 @@ import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
 import * as bcrypt from 'bcryptjs';
 import * as crypto from 'crypto';
-import {
-  DEFAULT_GEOFENCE_RADIUS_METERS,
-  DEFAULT_OFFICE_LOCATION,
-} from '@hrms/shared';
-import { evaluateOfficeGeofence } from '@hrms/shared-utils';
 import { PrismaService } from '../../../../infrastructure/database/prisma.service';
 import { RedisService } from '../../../../infrastructure/cache/redis.service';
 import { NotificationsService } from '../../../notifications/application/services/notifications.service';
@@ -616,41 +611,6 @@ export class AuthService {
           endDate: { gte: todayDate },
         },
       });
-
-      let allowAutoCheckin = Boolean(activeWfh);
-      if (!allowAutoCheckin && dto.lat !== undefined && dto.lng !== undefined) {
-        const lat = Number(dto.lat);
-        const lng = Number(dto.lng);
-        let accuracyOk = true;
-        if (dto.accuracy !== undefined && dto.accuracy !== null && String(dto.accuracy) !== '') {
-          const acc = Number(dto.accuracy);
-          accuracyOk = Number.isFinite(acc) && acc >= 0 && acc <= 5000;
-        }
-        if (
-          accuracyOk &&
-          Number.isFinite(lat) &&
-          Number.isFinite(lng) &&
-          lat >= -90 &&
-          lat <= 90 &&
-          lng >= -180 &&
-          lng <= 180 &&
-          !(lat === 0 && lng === 0)
-        ) {
-          const officeLocations =
-            Array.isArray(val.office_locations) && val.office_locations.length > 0
-              ? val.office_locations
-              : [{ ...DEFAULT_OFFICE_LOCATION }];
-          const radius =
-            Number(val.geofence_radius_meters) > 0 && Number(val.geofence_radius_meters) <= 5000
-              ? Number(val.geofence_radius_meters)
-              : DEFAULT_GEOFENCE_RADIUS_METERS;
-          allowAutoCheckin = evaluateOfficeGeofence(lat, lng, officeLocations, radius).withinGeofence;
-        }
-      }
-
-      if (!allowAutoCheckin) {
-        return;
-      }
 
       await this.prisma.attendanceRecord
         .create({

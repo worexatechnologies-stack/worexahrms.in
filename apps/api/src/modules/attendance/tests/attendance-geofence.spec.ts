@@ -118,35 +118,17 @@ describe('Office 50m geofence enforcement', () => {
       punchService = new AttendancePunchService(prisma, engine, notifications, audit, redis);
     });
 
-    it('rejects office clock-in when GPS location is missing', async () => {
-      await expect(punchService.checkin(employeeUser, {}, 'jest')).rejects.toThrow(
-        BadRequestException,
-      );
-      expect(prisma.attendanceRecord.create).not.toHaveBeenCalled();
+    it('allows office clock-in without GPS coordinates since geofencing is disabled', async () => {
+      const res = await punchService.checkin(employeeUser, {}, 'jest');
+
+      expect(res.id).toBe('att-new');
+      expect(prisma.attendanceRecord.create).toHaveBeenCalled();
     });
 
-    it('rejects office clock-in outside 50m with alert instructing user to go to the office', async () => {
-      try {
-        await punchService.checkin(
-          employeeUser,
-          { lat: officeLat + 0.002, lng: officeLng }, // ~222m away
-          'jest',
-        );
-        fail('Expected BadRequestException');
-      } catch (err: any) {
-        expect(err).toBeInstanceOf(BadRequestException);
-        const body = err.getResponse();
-        expect(body.code).toBe('OUTSIDE_OFFICE_GEOFENCE');
-        expect(body.message).toMatch(/go to the office and clock in/i);
-        expect(body.message).toContain('Gopalan Workspace - Banashankari');
-      }
-      expect(prisma.attendanceRecord.create).not.toHaveBeenCalled();
-    });
-
-    it('allows office clock-in within 50m of Gopalan Workspace - Banashankari', async () => {
+    it('allows office clock-in regardless of provided coordinates', async () => {
       const res = await punchService.checkin(
         employeeUser,
-        { lat: officeLat + 0.0001, lng: officeLng, accuracy: 8 }, // ~11m away
+        { lat: officeLat + 0.002, lng: officeLng },
         'jest',
       );
 
@@ -496,10 +478,6 @@ describe('Office 50m geofence enforcement', () => {
 
       await expect(
         service.updateSettings(hrUser, { office_locations: [{ name: 'Incomplete', lat: '', lng: '' }] }),
-      ).rejects.toThrow(BadRequestException);
-
-      await expect(
-        service.updateSettings(hrUser, { office_locations: [] }),
       ).rejects.toThrow(BadRequestException);
 
       expect(prisma.companySetting.upsert).not.toHaveBeenCalled();
