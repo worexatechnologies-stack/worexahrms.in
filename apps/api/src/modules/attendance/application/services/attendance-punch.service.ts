@@ -87,11 +87,15 @@ export class AttendancePunchService {
   }
 
   private manualBreakSeconds(
-    breaks: Array<{ started_at: string; ended_at: string }>,
+    breaks: Array<{ break_type?: string; started_at: string; ended_at: string }>,
+    onlyLunch = false,
   ): number {
     let total = 0;
     const baseDate = '2026-01-01';
     for (const b of breaks) {
+      if (onlyLunch && String(b.break_type || '').toLowerCase() !== 'lunch') {
+        continue;
+      }
       const sMs = parseIstDateTime(baseDate, b.started_at).getTime();
       const eMs = parseIstDateTime(baseDate, b.ended_at).getTime();
       let d = Math.floor((eMs - sMs) / 1000);
@@ -104,14 +108,14 @@ export class AttendancePunchService {
   private manualNetHours(
     checkIn: string,
     checkOut: string,
-    _breakSecs: number,
+    lunchBreakSecs: number,
   ): { hours: string; workedSecs: number } {
     const baseDate = '2026-01-01';
     const sMs = parseIstDateTime(baseDate, checkIn).getTime();
     const eMs = parseIstDateTime(baseDate, checkOut).getTime();
     let gross = Math.floor((eMs - sMs) / 1000);
     if (gross < 0) gross += 86400;
-    const workedSecs = Math.max(0, gross);
+    const workedSecs = Math.max(0, gross - Math.max(0, lunchBreakSecs || 0));
     return { hours: formatHmsFromSeconds(workedSecs), workedSecs };
   }
 
@@ -557,7 +561,8 @@ export class AttendancePunchService {
     let workedSeconds = 0;
 
     if (status !== 'absent' && checkIn) {
-      const calc = this.manualNetHours(checkIn, checkOut || timeIstString(), breakSecs);
+      const lunchSecs = this.manualBreakSeconds(breaks, true);
+      const calc = this.manualNetHours(checkIn, checkOut || timeIstString(), lunchSecs);
       if (breaks.length > 0 || !workingHours) {
         workingHours = calc.hours;
       }
@@ -779,10 +784,14 @@ export class AttendancePunchService {
         data.working_hours !== undefined
       ) {
         if (finalCheckIn) {
+          const lunchSecs =
+            breaks.length > 0
+              ? this.manualBreakSeconds(breaks, true)
+              : rec.accumulatedLunchSeconds || 0;
           const calc = this.manualNetHours(
             padTimeToHms(finalCheckIn),
             finalCheckOut ? padTimeToHms(finalCheckOut) : timeIstString(),
-            breakSecs,
+            lunchSecs,
           );
           update.workingHours = calc.hours;
           update.netWorkingHours = calc.hours;
@@ -1285,7 +1294,7 @@ export class AttendancePunchService {
       user.companyId,
       user.id,
       'Check-Out',
-      `Checked out at ${label} IST. Working hours (including breaks): ${live.working_hours}.${adjustFlag ? ' (Overtime recorded.)' : ''}`,
+      `Checked out at ${label} IST. Working hours (excluding lunch break): ${live.working_hours}.${adjustFlag ? ' (Overtime recorded.)' : ''}`,
     );
 
     await this.redis?.invalidateCompanyDashboard(user.companyId);

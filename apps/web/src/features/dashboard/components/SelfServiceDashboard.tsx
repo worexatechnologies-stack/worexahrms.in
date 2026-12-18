@@ -427,7 +427,23 @@ export default function SelfServiceDashboard() {
       const [h, m] = part.split(':').map(Number)
       if (isNaN(h) || isNaN(m)) return null
       const checkInMins = h * 60 + m
-      const endMins = checkInMins + Math.round(shiftTargetSecs / 60)
+      let endMins = checkInMins + Math.round(shiftTargetSecs / 60)
+
+      if (!isViyana) {
+        const [lh, lm] = String(rawSettings?.lunch_start || '13:30').slice(0, 5).split(':').map(Number)
+        const lunchInfo = resolveBreakWindowInfo(
+          rawSettings?.lunch_start,
+          rawSettings?.lunch_end,
+          rawSettings?.lunch_duration_min,
+          60,
+        )
+        const lunchStartMins = Number.isFinite(lh) && Number.isFinite(lm) ? lh * 60 + lm : null
+        if (lunchInfo.enabled && lunchStartMins !== null && lunchInfo.effectiveMins > 0) {
+          if (lunchStartMins >= checkInMins && lunchStartMins < endMins) {
+            endMins += lunchInfo.effectiveMins
+          }
+        }
+      }
 
       const outH = Math.floor(endMins / 60) % 24
       const outM = endMins % 60

@@ -16,14 +16,18 @@ describe('working-hours.calculator', () => {
       checkOutIstMs: checkOutMs,
       workMode: 'wfh',
       companySlug: 'worexa',
-      breaks: [{ started_at: '13:30:00', ended_at: '14:30:00' }],
+      breaks: [
+        { break_type: 'lunch', started_at: '13:30:00', ended_at: '14:30:00' },
+        { break_type: 'evening', started_at: '16:30:00', ended_at: '16:45:00' },
+      ],
     });
 
-    expect(out.total_break_seconds).toBe(3600);
-    expect(out.live_productive_working_seconds).toBe(34200);
-    expect(out.live_wfh_working_seconds).toBe(34200);
+    expect(out.total_break_seconds).toBe(4500);
+    expect(out.live_lunch_seconds).toBe(3600);
+    expect(out.live_productive_working_seconds).toBe(30600); // 9h30m - 1h lunch (15m evening included)
+    expect(out.live_wfh_working_seconds).toBe(30600);
     expect(out.live_office_working_seconds).toBe(0);
-    expect(out.working_hours).toBe('09:30:00');
+    expect(out.working_hours).toBe('08:30:00');
   });
 
   it('ignores Auto-Paused System Sleep pause state when calculating live durations', () => {

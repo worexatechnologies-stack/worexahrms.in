@@ -848,19 +848,18 @@ export class AttendanceEngineService implements OnModuleInit {
     const recDateStr = formatDateIst(rec.date);
     const cutoffForRec = parseIstDateTime(recDateStr, '21:30:00');
     let totalBreakSecs = 0;
+    let lunchBreakSecs = 0;
     const openBreakIds: string[] = [];
 
     for (const b of rec.breakSessions) {
-      if (b.endedAt) {
-        totalBreakSecs += Math.max(
-          0,
-          Math.floor((b.endedAt.getTime() - b.startedAt.getTime()) / 1000),
-        );
-      } else {
-        totalBreakSecs += Math.max(
-          0,
-          Math.floor((cutoffForRec.getTime() - b.startedAt.getTime()) / 1000),
-        );
+      const dur = b.endedAt
+        ? Math.max(0, Math.floor((b.endedAt.getTime() - b.startedAt.getTime()) / 1000))
+        : Math.max(0, Math.floor((cutoffForRec.getTime() - b.startedAt.getTime()) / 1000));
+      totalBreakSecs += dur;
+      if (String(b.breakType || '').toLowerCase() === 'lunch') {
+        lunchBreakSecs += dur;
+      }
+      if (!b.endedAt) {
         openBreakIds.push(b.id);
       }
     }
@@ -899,7 +898,8 @@ export class AttendanceEngineService implements OnModuleInit {
         openOtherPauseSecs += openPauseDelta;
       }
     }
-    const nonWorkingPauseSecs = effectivePresencePauseSecs + openOtherPauseSecs;
+    const effectiveLunchSecs = Math.max(lunchBreakSecs, rec.accumulatedLunchSeconds || 0);
+    const nonWorkingPauseSecs = effectiveLunchSecs + effectivePresencePauseSecs + openOtherPauseSecs;
     const netSecs = Math.max(
       0,
       Math.floor((cutoffForRec.getTime() - checkInDt.getTime()) / 1000) - nonWorkingPauseSecs,

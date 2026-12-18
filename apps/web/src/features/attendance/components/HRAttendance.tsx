@@ -156,7 +156,21 @@ function computeBreakSecondsFromForm(f) {
   return total
 }
 
-/** Net working hours = (check-out − check-in) − total break time, auto-computed.
+function computeLunchSecondsFromForm(f) {
+  let total = 0
+  ;(f?.breaks || []).forEach((b) => {
+    if (String(b?.break_type || '').toLowerCase() !== 'lunch') return
+    const s = timeToSecForm(b.started_at)
+    const e = timeToSecForm(b.ended_at)
+    if (s == null || e == null) return
+    let d = e - s
+    if (d < 0) d += 86400
+    if (d > 0) total += d
+  })
+  return total
+}
+
+/** Net working hours = (check-out − check-in) − lunch break time (short breaks included).
  *  When check-out is empty (employee still active), counts from check-in until
  *  the current IST time — so working hours are always populated. */
 function computeNetHoursFromForm(f) {
@@ -170,7 +184,7 @@ function computeNetHoursFromForm(f) {
   }
   let gross = cout - cin
   if (gross < 0) gross += 86400 // shift crosses midnight
-  return fmtHMS(Math.max(0, gross))
+  return fmtHMS(Math.max(0, gross - computeLunchSecondsFromForm(f)))
 }
 
 function formatSeconds(seconds) {
@@ -1050,7 +1064,7 @@ export default function HrAttendance() {
                             className="w-full h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0f172a] text-xs font-semibold text-slate-900 dark:text-white tabular-nums focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
                           />
                           <span className="block mt-1 text-[11px] text-slate-500 dark:text-slate-400">
-                            Included in 8-hour working hours
+                            Excluded from 8-hour working hours
                           </span>
                         </div>
                       </div>

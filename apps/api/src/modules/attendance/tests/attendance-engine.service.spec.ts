@@ -38,10 +38,10 @@ describe('AttendanceEngineService', () => {
     const live = engine.calcLiveDurations(rec, 'worexa');
 
     expect(live.total_break_seconds).toBe(3600);
-    expect(live.live_productive_working_seconds).toBe(34200); // 9h 30m (includes 1h break)
-    expect(live.working_hours).toBe('09:30:00');
-    expect(live.overtime_seconds).toBe(5400); // 1h 30m over 8h
-    expect(live.overtime_hours).toBe('01:30:00');
+    expect(live.live_productive_working_seconds).toBe(30600); // 9h 30m - 1h lunch = 8h 30m
+    expect(live.working_hours).toBe('08:30:00');
+    expect(live.overtime_seconds).toBe(1800); // 30m over 8h
+    expect(live.overtime_hours).toBe('00:30:00');
   });
 
   it('calculates ongoing break session deltas while employee is actively on lunch break', () => {
@@ -76,8 +76,7 @@ describe('AttendanceEngineService', () => {
     expect(live.live_work_seconds).toBe(3000);
     expect(live.live_lunch_seconds).toBeGreaterThanOrEqual(598);
     expect(live.live_lunch_seconds).toBeLessThanOrEqual(605);
-    expect(live.live_productive_working_seconds).toBeGreaterThanOrEqual(3598);
-    expect(live.live_productive_working_seconds).toBeLessThanOrEqual(3605);
+    expect(live.live_productive_working_seconds).toBe(3000);
   });
 
   it('formats attendance records cleanly preserving boolean flags and live counters', () => {

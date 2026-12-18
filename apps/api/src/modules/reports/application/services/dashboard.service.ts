@@ -1131,11 +1131,34 @@ export class DashboardService {
           checkout_unlocks_at: null,
         };
       } else {
+        const scheduledBreakWindows: Array<{ startMs: number; endMs: number }> = [];
+        const lStart = parseIstDateTime(todayStr, `${attSettings?.lunch_start || '13:30'}:00`);
+        const lEnd = parseIstDateTime(todayStr, `${attSettings?.lunch_end || '14:30'}:00`);
+        const lDurMin = Number(attSettings?.lunch_duration_min);
+        if (lEnd > lStart && (!Number.isFinite(lDurMin) || lDurMin > 0)) {
+          const lEndMs =
+            Number.isFinite(lDurMin) && lDurMin > 0
+              ? Math.min(lEnd.getTime(), lStart.getTime() + lDurMin * 60000)
+              : lEnd.getTime();
+          if (lEndMs > lStart.getTime()) {
+            scheduledBreakWindows.push({ startMs: lStart.getTime(), endMs: lEndMs });
+          }
+        }
+        if (
+          activeBreakSession?.breakType === 'lunch' &&
+          activeBreakSession?.expectedEndAt
+        ) {
+          scheduledBreakWindows.push({
+            startMs: activeBreakSession.startedAt.getTime(),
+            endMs: activeBreakSession.expectedEndAt.getTime(),
+          });
+        }
+
         const est = estimateIndividualCheckoutUnlockMs({
           nowMs: Date.now(),
           productiveSeconds: formattedTodayBase.live_productive_working_seconds ?? 0,
           requiredWorkSeconds: formattedTodayBase.required_work_seconds,
-          scheduledBreakWindows: [],
+          scheduledBreakWindows,
         });
         formattedToday = {
           ...formattedTodayBase,
