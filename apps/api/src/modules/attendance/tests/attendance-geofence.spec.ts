@@ -1,4 +1,4 @@
-import { BadRequestException, ForbiddenException, HttpException, HttpStatus } from '@nestjs/common';
+import { BadRequestException, HttpException, HttpStatus } from '@nestjs/common';
 import {
   DEFAULT_ATTENDANCE_SETTINGS,
   DEFAULT_GEOFENCE_RADIUS_METERS,
@@ -245,8 +245,8 @@ describe('Office 50m geofence enforcement', () => {
       }
     });
 
-    it('blocks a 4th late check-in approval request in the same month with ForbiddenException and skips HR notification', async () => {
-      expect(MAX_MONTHLY_LATE_CHECKIN_REQUESTS).toBe(3);
+    it('allows a 4th+ late check-in approval request in the same month with 202 Accepted and notifies HR', async () => {
+      expect(MAX_MONTHLY_LATE_CHECKIN_REQUESTS).toBeNull();
 
       engine.getAttendanceSettings.mockResolvedValue({
         checkin_open: '09:00',
@@ -276,14 +276,23 @@ describe('Office 50m geofence enforcement', () => {
           { lat: officeLat, lng: officeLng, accuracy: 10 },
           'jest',
         );
-        fail('Expected ForbiddenException when monthly 3-request quota is exhausted');
+        fail('Expected 202 HttpException');
       } catch (err: any) {
-        expect(err).toBeInstanceOf(ForbiddenException);
-        const body = err.getResponse();
-        expect(body.code).toBe('LATE_CHECKIN_REQUEST_LIMIT_REACHED');
-        expect(body.used).toBe(3);
-        expect(body.limit).toBe(3);
-        expect(notifications.notifyHr).not.toHaveBeenCalled();
+        expect(err).toBeInstanceOf(HttpException);
+        expect(err.getStatus()).toBe(HttpStatus.ACCEPTED);
+        expect(err.message).toContain('Request #4 this month');
+        expect(notifications.notifyHr).toHaveBeenCalledWith(
+          'comp-1',
+          'Late Check-In Approval',
+          expect.any(String),
+          'warning',
+          expect.objectContaining({
+            request_number: 4,
+            monthly_limit: null,
+            sourceRequestId: 'emp-1:2026-12-14:4',
+          }),
+        );
+        expect(redis.invalidateCompanyDashboard).toHaveBeenCalledWith('comp-1');
       } finally {
         jest.useRealTimers();
       }
@@ -323,7 +332,7 @@ describe('Office 50m geofence enforcement', () => {
       }
     });
 
-    it('lets employee re-request up to 3 total times in a month when a prior request was rejected', async () => {
+    it('lets employee re-request without monthly cap when a prior request was rejected', async () => {
       engine.getAttendanceSettings.mockResolvedValue({
         checkin_open: '09:00',
         late_after: '09:40',
@@ -360,7 +369,7 @@ describe('Office 50m geofence enforcement', () => {
       } catch (err: any) {
         expect(err).toBeInstanceOf(HttpException);
         expect(err.getStatus()).toBe(HttpStatus.ACCEPTED);
-        expect(err.message).toContain('2/3 used');
+        expect(err.message).toContain('Request #2 this month');
         expect(notifications.notifyHr).toHaveBeenCalledWith(
           'comp-1',
           'Late Check-In Approval',
@@ -368,7 +377,7 @@ describe('Office 50m geofence enforcement', () => {
           'warning',
           expect.objectContaining({
             request_number: 2,
-            monthly_limit: 3,
+            monthly_limit: null,
             sourceRequestId: 'emp-1:2026-12-14:2',
           }),
         );

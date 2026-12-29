@@ -402,6 +402,24 @@ export const useManualUpdateAttendanceMutation = createApiMutation<
   invalidateTags: ['Attendance', 'Dashboard', 'AttendanceSheet'],
 });
 
+export const useSetProductiveWorkTimeMutation = createApiMutation<
+  {
+    employee_ids?: string[];
+    employee_names?: string[];
+    productive_hours?: number;
+    productive_seconds?: number;
+    date?: string;
+  },
+  any
+>({
+  buildRequest: (data) => ({
+    url: '/attendance/set-productive-time',
+    method: 'POST',
+    data,
+  }),
+  invalidateTags: ['Attendance', 'Dashboard', 'AttendanceSheet'],
+});
+
 export const useUpdateDailyTaskMutation = createApiMutation<
   { daily_task_update: string },
   any
@@ -830,4 +848,44 @@ export const useUpdateHrLetterMutation = createApiMutation<{ id: string; data: a
 export const useDeleteHrLetterMutation = createApiMutation<string, any>({
   buildRequest: (id) => ({ url: `/documents/letters/${id}`, method: 'DELETE' }),
   invalidateTags: ['Documents'],
+});
+
+// Assets & Handover Forms
+export const useGetAssetHandoversQuery = createApiQuery<
+  {
+    employee_id?: string;
+    status?: string;
+    search?: string;
+    page?: number;
+    per_page?: number;
+  } | void,
+  any
+>({
+  tag: 'Assets',
+  buildRequest: (params) => ({
+    url: '/assets/handovers',
+    params: params || undefined,
+  }),
+});
+
+export const useGetMyAssetHandoversQuery = createApiQuery<void, any>({
+  tag: 'Assets',
+  buildRequest: () => ({
+    url: '/assets/my-handovers',
+  }),
+});
+
+export const useCreateAssetHandoverMutation = createApiMutation<any, any>({
+  buildRequest: (data) => ({ url: '/assets/handovers', method: 'POST', data }),
+  invalidateTags: ['Assets'],
+});
+
+export const useUpdateAssetHandoverMutation = createApiMutation<{ id: string; data: any }, any>({
+  buildRequest: ({ id, data }) => ({ url: `/assets/handovers/${id}`, method: 'PUT', data }),
+  invalidateTags: ['Assets'],
+});
+
+export const useDeleteAssetHandoverMutation = createApiMutation<string, any>({
+  buildRequest: (id) => ({ url: `/assets/handovers/${id}`, method: 'DELETE' }),
+  invalidateTags: ['Assets'],
 });

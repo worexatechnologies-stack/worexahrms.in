@@ -411,4 +411,62 @@ describe('AuthService', () => {
     const savedHash = prisma.employee.update.mock.calls[0][0].data.passwordHash;
     await expect(bcrypt.compare('NewPass@789', savedHash)).resolves.toBe(true);
   });
+
+  it('does not send Employee Login notification on normal login, and auto-sends Late Check-In Approval after cutoff', async () => {
+    prisma.attendanceRecord = { findFirst: jest.fn().mockResolvedValue(null) };
+    prisma.holiday = { findFirst: jest.fn().mockResolvedValue(null) };
+    prisma.leave = { findFirst: jest.fn().mockResolvedValue(null) };
+    prisma.companySetting = {
+      findUnique: jest.fn().mockResolvedValue({
+        value: { late_after: '09:40', checkin_close: '09:40' },
+      }),
+    };
+    prisma.notification = {
+      findFirst: jest.fn().mockResolvedValue(null),
+      findMany: jest.fn().mockResolvedValue([]),
+    };
+
+    const company = { id: 'comp-1', slug: 'worexa' };
+    const employee = { id: 'emp-1', name: 'Asha Rao' };
+
+    jest.useFakeTimers();
+    try {
+      // 09:15 AM IST (03:45 UTC) — normal login window: NO notification to HR/CEO
+      jest.setSystemTime(new Date('2026-12-29T03:45:00.000Z'));
+      await (service as any).handleEmployeePostLogin(company, employee, {}, 'Mozilla/5.0');
+      expect(notifications.notifyHr).not.toHaveBeenCalled();
+
+      // 10:05 AM IST (04:35 UTC) — after cutoff: auto-send Late Check-In Approval request
+      jest.setSystemTime(new Date('2026-12-29T04:35:00.000Z'));
+      await (service as any).handleEmployeePostLogin(company, employee, {}, 'Mozilla/5.0');
+      expect(notifications.notifyHr).toHaveBeenCalledTimes(1);
+      expect(notifications.notifyHr).toHaveBeenCalledWith(
+        'comp-1',
+        'Late Check-In Approval',
+        expect.stringContaining('requires late check-in approval'),
+        'warning',
+        expect.objectContaining({
+          eventType: 'attendance_approval.created',
+          sourceEmployeeId: 'emp-1',
+          check_in_date: '2026-12-29',
+          request_number: 1,
+          monthly_limit: null,
+        }),
+      );
+
+      // Verify existing pending check excludes decided and cleared rows
+      expect(prisma.notification.findFirst).toHaveBeenCalledWith({
+        where: expect.objectContaining({
+          companyId: 'comp-1',
+          role: 'hr',
+          sourceEmployeeId: 'emp-1',
+          eventType: 'attendance_approval.created',
+          isCleared: false,
+          NOT: { message: { contains: ';decision=' } },
+        }),
+      });
+    } finally {
+      jest.useRealTimers();
+    }
+  });
 });

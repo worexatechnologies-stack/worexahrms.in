@@ -41,4 +41,4 @@ export const ALLOWED_ATTENDANCE_STATUSES = [
 
 export const DEFAULT_REQUIRED_WORK_SECONDS = 28800; // 8 hours
 export const IST_TIMEZONE = 'Asia/Kolkata';
-export const MAX_MONTHLY_LATE_CHECKIN_REQUESTS = 3;
+export const MAX_MONTHLY_LATE_CHECKIN_REQUESTS: number | null = null;

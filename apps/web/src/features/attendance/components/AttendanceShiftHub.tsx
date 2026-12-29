@@ -51,7 +51,7 @@ export default function AttendanceShiftHub({
   attendanceSettings = null as any,
   pendingEarlyCheckout = null as any,
   onOpenEarlyCheckoutModal = (() => {}) as any,
-  lateQuota = null as { limit: number; used: number; remaining: number; requested_today?: boolean; has_pending_today?: boolean } | null,
+  lateQuota = null as { limit: number | null; used: number; remaining: number | null; unlimited?: boolean; requested_today?: boolean; has_pending_today?: boolean } | null,
   navigate = (() => {}) as any,
 }: any) {
   const isCheckedIn = Boolean(today?.check_in)
@@ -230,35 +230,13 @@ export default function AttendanceShiftHub({
               </button>
             )}
 
-            {!isCheckedIn && !isViyana && lateQuota && (
+            {!isCheckedIn && !isViyana && lateQuota?.has_pending_today && (
               <div
-                className={`inline-flex items-center gap-2 px-3 py-2 rounded-xl border text-xs font-semibold ${
-                  Number(lateQuota.remaining ?? 0) <= 0
-                    ? 'bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-900/60 text-rose-700 dark:text-rose-300'
-                    : 'bg-slate-50 dark:bg-slate-900/70 border-slate-200/80 dark:border-slate-800 text-slate-600 dark:text-slate-300'
-                }`}
-                title={`Late clock-in HR approval tokens this month (${lateQuota.used}/${lateQuota.limit} used)`}
+                className="inline-flex items-center gap-2 px-3 py-2 rounded-xl border text-xs font-semibold bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-900/60 text-amber-700 dark:text-amber-300"
+                title="Late clock-in HR approval request is pending review"
               >
-                <span className="inline-flex items-center gap-1" aria-hidden="true">
-                  {Array.from({ length: Number(lateQuota.limit || 3) }, (_, idx) => {
-                    const active = idx < Number(lateQuota.remaining ?? 0)
-                    return (
-                      <span
-                        key={idx}
-                        className={`w-2 h-2 rounded-full ${
-                          active
-                            ? 'bg-emerald-500'
-                            : 'bg-slate-300 dark:bg-slate-700'
-                        }`}
-                      />
-                    )
-                  })}
-                </span>
-                <span>
-                  {lateQuota.has_pending_today
-                    ? `Approval pending (${lateQuota.used}/${lateQuota.limit} used)`
-                    : `${lateQuota.remaining}/${lateQuota.limit} late request tokens`}
-                </span>
+                <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse" aria-hidden="true" />
+                <span>Approval pending</span>
               </div>
             )}
 

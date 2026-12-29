@@ -62,6 +62,9 @@ describe('MailService', () => {
       port: 587,
       secure: false,
       auth: { user: 'hr@worexa.com', pass: 'app-password' },
+      connectionTimeout: 15000,
+      greetingTimeout: 15000,
+      socketTimeout: 20000,
     });
     expect(sendMailMock).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -75,6 +78,46 @@ describe('MailService', () => {
       mode: 'smtp',
       messageId: '<msg-1@worexa>',
     });
+  });
+
+  it('strips surrounding quotes from Docker/VPS SMTP environment variables and auto-enables TLS on port 465', async () => {
+    const sendMailMock = jest.fn().mockResolvedValue({ messageId: '<msg-quoted@worexa>' });
+    createTransportMock.mockReturnValue({
+      verify: jest.fn().mockResolvedValue(true),
+      sendMail: sendMailMock,
+    });
+
+    const env: Record<string, string> = {
+      SMTP_HOST: '"smtp.hostinger.com"',
+      SMTP_PORT: '"465"',
+      SMTP_SECURE: '"TRUE"',
+      SMTP_USER: "'hr@worexatechnologies.com'",
+      SMTP_PASS: '"quoted-secret-pass"',
+      SMTP_FROM: '"hr@worexatechnologies.com"',
+    };
+    const configService = { get: jest.fn((k: string) => env[k]) } as any;
+    const service = new MailService(configService);
+
+    await service.sendMail({
+      to: 'employee@worexa.com',
+      subject: 'Test',
+      html: '<p>Hi</p>',
+    });
+
+    expect(createTransportMock).toHaveBeenCalledWith({
+      host: 'smtp.hostinger.com',
+      port: 465,
+      secure: true,
+      auth: { user: 'hr@worexatechnologies.com', pass: 'quoted-secret-pass' },
+      connectionTimeout: 15000,
+      greetingTimeout: 15000,
+      socketTimeout: 20000,
+    });
+    expect(sendMailMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        from: '"Worexa HRMS" <hr@worexatechnologies.com>',
+      }),
+    );
   });
 
   it('closes SMTP transporter on module destroy during graceful shutdown', async () => {

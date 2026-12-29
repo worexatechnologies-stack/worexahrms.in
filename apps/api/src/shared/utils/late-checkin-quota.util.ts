@@ -1,17 +1,18 @@
-import { MAX_MONTHLY_LATE_CHECKIN_REQUESTS } from '@hrms/shared';
 import { formatDateIst } from './response.util';
 
 export interface MonthlyLateCheckinQuota {
-  limit: number;
+  limit: number | null;
   used: number;
-  remaining: number;
+  remaining: number | null;
+  unlimited: boolean;
   requested_today: boolean;
   has_pending_today: boolean;
 }
 
 /**
- * Counts how many Late Check-In Approval requests an employee has sent to HR
- * in the current IST calendar month (deduplicated per request across HR/CEO recipients).
+ * Tracks Late Check-In Approval request status for an employee in the current
+ * IST calendar month (deduplicated per request across HR/CEO recipients).
+ * Monthly request limits are disabled so every employee can request approval as needed.
  */
 export async function getMonthlyLateCheckinQuota(
   prisma: any,
@@ -19,13 +20,13 @@ export async function getMonthlyLateCheckinQuota(
   employeeId: string,
   todayIstStr: string,
 ): Promise<MonthlyLateCheckinQuota> {
-  const limit = MAX_MONTHLY_LATE_CHECKIN_REQUESTS;
   const monthKey = String(todayIstStr || '').slice(0, 7);
   if (!monthKey || typeof prisma?.notification?.findMany !== 'function') {
     return {
-      limit,
+      limit: null,
       used: 0,
-      remaining: limit,
+      remaining: null,
+      unlimited: true,
       requested_today: false,
       has_pending_today: false,
     };
@@ -48,7 +49,8 @@ export async function getMonthlyLateCheckinQuota(
         createdAt: { gte: monthStartIst },
       },
       select: { id: true, sourceRequestId: true, message: true, metadata: true, createdAt: true },
-      take: 100,
+      orderBy: { createdAt: 'desc' },
+      take: 1000,
     })) || [];
 
   const distinctRequests = new Set<string>();
@@ -86,9 +88,10 @@ export async function getMonthlyLateCheckinQuota(
 
   const used = distinctRequests.size;
   return {
-    limit,
+    limit: null,
     used,
-    remaining: Math.max(0, limit - used),
+    remaining: null,
+    unlimited: true,
     requested_today: requestedToday,
     has_pending_today: hasPendingToday,
   };

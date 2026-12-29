@@ -226,7 +226,7 @@ function ApprovalsCommandCenter({
           </span>
           {Number(item.request_number) > 0 && (
             <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10.5px] font-bold bg-amber-50 text-amber-700 border border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800/60">
-              Request {item.request_number}/{item.monthly_limit || 3}
+              Request #{item.request_number}
             </span>
           )}
           <span>
@@ -632,14 +632,14 @@ function ApprovalsCommandCenter({
                   className="approvals-direct-page-btn"
                   disabled={resettingLateTokens || Boolean(busyId) || approveAllBusy}
                   onClick={onResetLateTokens}
-                  title="Reset monthly clock-in approval quotas and clear pending clock-in approval notifications for all employees"
+                  title="Clear pending clock-in approval notifications for all employees"
                 >
                   {resettingLateTokens ? (
                     <Loader2 size={13} className="spin" />
                   ) : (
                     <RefreshCw size={13} />
                   )}
-                  {resettingLateTokens ? 'Resetting Tokens...' : 'Reset All Clock-In Tokens'}
+                  {resettingLateTokens ? 'Clearing Approvals...' : 'Clear Clock-In Approvals'}
                 </button>
               )}
               <button

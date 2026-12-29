@@ -28,7 +28,8 @@ export type QueryTag =
   | 'Performance'
   | 'AttendanceSheet'
   | 'Onboarding'
-  | 'Documents';
+  | 'Documents'
+  | 'Assets';
 
 export interface RequestSpec {
   url: string;

@@ -147,7 +147,8 @@ jobs:
               pm2 save
             else
               docker compose up -d --build --remove-orphans
-              docker compose exec -T redis redis-cli FLUSHDB || true
+              # Clear stale cache keys while preserving queued BullMQ email jobs (hrms:bull:*)
+              docker compose exec -T redis sh -c 'redis-cli --scan | grep -v "^hrms:bull:" | xargs -r redis-cli del' || true
               docker image prune -f
             fi
 

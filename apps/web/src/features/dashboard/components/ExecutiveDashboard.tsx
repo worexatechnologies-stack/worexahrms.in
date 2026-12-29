@@ -399,7 +399,7 @@ export default function ExecutiveDashboard() {
     if (busyId || approveAllBusy || resettingLateTokens) return
     if (
       !window.confirm(
-        'Reset clock-in approval tokens for ALL employees?\n\nThis clears all clock-in approval notifications and restores the monthly 3/3 clock-in approval quota for every employee without affecting today\'s punches or live timers.'
+        'Clear clock-in approval notifications for ALL employees?\n\nThis clears all clock-in approval notifications without affecting today\'s punches or live timers.'
       )
     ) {
       return
@@ -407,7 +407,7 @@ export default function ExecutiveDashboard() {
     return wrap(
       'late:reset-all-tokens',
       () => resetLateTokens({}).unwrap(),
-      'All employee clock-in approval tokens have been reset.',
+      'All employee clock-in approval notifications have been cleared.',
     )
   }
 

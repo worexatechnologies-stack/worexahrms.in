@@ -874,7 +874,7 @@ export class DashboardService {
           check_in_time: meta.check_in_time || '',
           late_minutes: meta.late_minutes || 0,
           request_number: Number(meta.request_number || 0) || null,
-          monthly_limit: Number(meta.monthly_limit || 3),
+          monthly_limit: meta.monthly_limit ? Number(meta.monthly_limit) : null,
           message: n.message,
           created_at: formatDateTimeIst(n.createdAt),
         };

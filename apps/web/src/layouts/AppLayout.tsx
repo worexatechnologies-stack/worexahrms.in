@@ -27,7 +27,7 @@ import {
   CalendarDays, Receipt, Bell, LogOut, Menu, X,
   Search, BookUser, Building2,
   Settings, Home, ChevronRight,
-  Sun, Moon, ClipboardCheck, Crown
+  Sun, Moon, ClipboardCheck, Crown, Package, SlidersHorizontal
 } from 'lucide-react'
 import { cleanNotificationMessage } from '@/features/notifications/utils/cleanNotificationMessage'
 import { notificationService } from '@/features/notifications/services/notificationService'
@@ -52,6 +52,7 @@ const hrNavGroups = [
     items: [
       { to: '/', label: 'Overview Dashboard', Icon: LayoutDashboard, end: true },
       { to: '/attendance', label: 'Attendance Hub', Icon: Clock, end: true },
+      { to: '/clock-in-override', label: 'Clock-In Override', Icon: SlidersHorizontal },
     ],
   },
   {
@@ -73,6 +74,7 @@ const hrNavGroups = [
   {
     title: 'Platform & Audit',
     items: [
+      { to: '/assets', label: 'Assets', Icon: Package },
       { to: '/letters', label: 'HR Letters', Icon: FileText },
       { to: '/holidays', label: 'Holiday Calendar', Icon: CalendarDays, requireNotViyana: true },
     ],
@@ -85,6 +87,7 @@ const ceoNavGroups = [
     items: [
       { to: '/ceo-dashboard', label: 'CEO Dashboard', Icon: Crown, end: true },
       { to: '/attendance', label: 'Attendance Hub', Icon: Clock, end: true },
+      { to: '/clock-in-override', label: 'Clock-In Override', Icon: SlidersHorizontal },
     ],
   },
   {
@@ -104,6 +107,7 @@ const ceoNavGroups = [
   {
     title: 'Platform & Audit',
     items: [
+      { to: '/assets', label: 'Assets', Icon: Package },
       { to: '/holidays', label: 'Holiday Calendar', Icon: CalendarDays, requireNotViyana: true },
     ],
   },
@@ -131,6 +135,7 @@ const empNavGroups = [
     title: 'Finance, Support & Directory',
     items: [
       { to: '/payslips', label: 'Salary Payslips', Icon: Receipt },
+      { to: '/my-assets', label: 'My Assets', Icon: Package },
       { to: '/directory', label: 'Team Directory', Icon: BookUser },
     ],
   },
@@ -148,7 +153,10 @@ const NAV_SEARCH_KEYWORDS: Record<string, string[]> = {
   '/leaves': ['leave', 'leaves', 'pto', 'vacation', 'sick', 'casual', 'unpaid', 'lop', 'time off'],
   '/wfh': ['wfh', 'remote', 'work from home', 'hybrid'],
   '/attendance': ['attendance', 'check in', 'clock in', 'late', 'absent', 'present', 'shift'],
+  '/clock-in-override': ['override', 'manual', 'clock in override', 'timing', 'timings', 'edit time', 'check in time', 'productive hours'],
   '/attendance-sheet': ['daily update', 'attendance sheet', 'task', 'work update'],
+  '/assets': ['asset', 'assets', 'handover', 'laptop', 'equipment', 'serial', 'device', 'inventory'],
+  '/my-assets': ['my assets', 'asset', 'assets', 'handover', 'laptop', 'equipment', 'serial', 'device'],
   '/letters': ['letter', 'letters', 'offer', 'experience', 'termination', 'certificate'],
   '/holidays': ['holiday', 'holidays', 'calendar', 'festival'],
   '/directory': ['directory', 'colleague', 'colleagues', 'team', 'people'],

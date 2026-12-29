@@ -32,6 +32,7 @@ import { AttendanceModule } from './modules/attendance/attendance.module';
 import { AttendanceSheetModule } from './modules/attendance-sheet/attendance-sheet.module';
 import { ReportsModule } from './modules/reports/reports.module';
 import { DocumentsModule } from './modules/documents/documents.module';
+import { AssetsModule } from './modules/assets/assets.module';
 import { OnboardingModule } from './modules/onboarding/onboarding.module';
 import { HealthModule } from './modules/health/health.module';
 
@@ -84,6 +85,7 @@ const security = getSecurityConfig();
     AttendanceSheetModule,
     ReportsModule,
     DocumentsModule,
+    AssetsModule,
     OnboardingModule,
     HealthModule,
   ],

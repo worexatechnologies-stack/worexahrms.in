@@ -22,7 +22,6 @@ import AttendanceShiftHub from '@/features/attendance/components/AttendanceShift
 import {
   DEFAULT_ATTENDANCE_SETTINGS,
   DEFAULT_REQUIRED_WORK_SECONDS,
-  MAX_MONTHLY_LATE_CHECKIN_REQUESTS,
 } from '@hrms/shared'
 import {
   fmtTime,
@@ -304,15 +303,14 @@ export default function SelfServiceDashboard() {
   const isBeforeCheckinOpen = !isViyana && istNowHms < `${checkinOpenHm}:00`
   const isPastCheckinClose = !isViyana && istNowHms > `${checkinCloseHm}:00`
   const lateQuota = data?.late_checkin_quota || {
-    limit: MAX_MONTHLY_LATE_CHECKIN_REQUESTS,
+    limit: null,
     used: 0,
-    remaining: MAX_MONTHLY_LATE_CHECKIN_REQUESTS,
+    remaining: null,
+    unlimited: true,
     requested_today: false,
     has_pending_today: false,
   }
   const hasPendingToday = Boolean(lateQuota.has_pending_today ?? lateQuota.requested_today)
-  const lateLimitReached =
-    isPastCheckinClose && !hasPendingToday && Number(lateQuota.remaining ?? 0) <= 0
 
   const prepareCheckin = () => {
     setShowCheckinModal(true)
@@ -891,36 +889,24 @@ export default function SelfServiceDashboard() {
             )}
 
             {isPastCheckinClose && (
-              lateLimitReached ? (
-                <div
-                  role="alert"
-                  className="flex items-start gap-2.5 text-xs text-rose-800 dark:text-rose-200 bg-rose-50 dark:bg-rose-950/50 p-3.5 rounded-xl border border-rose-300 dark:border-rose-800"
-                >
-                  <AlertCircle size={15} className="shrink-0 mt-0.5 text-rose-600 dark:text-rose-400" />
-                  <span className="leading-relaxed">
-                    <strong>Monthly clock-in request limit reached</strong> ({lateQuota.used}/{lateQuota.limit} used this month). Please contact HR directly.
-                  </span>
-                </div>
-              ) : (
-                <div
-                  role="status"
-                  className="flex items-start gap-2.5 text-xs text-amber-800 dark:text-amber-200 bg-amber-50 dark:bg-amber-950/40 p-3.5 rounded-xl border border-amber-200 dark:border-amber-800/70"
-                >
-                  <AlertCircle size={15} className="shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
-                  <span className="leading-relaxed">
-                    {hasPendingToday ? (
-                      <>
-                        Your <strong>Late Check-In Approval</strong> request for today is already pending HR review ({lateQuota.used}/{lateQuota.limit} used this month).
-                      </>
-                    ) : (
-                      <>
-                        Check-in cutoff ({checkinCloseHm} IST) has passed. Submitting will send a{' '}
-                        <strong>Late Check-In Approval</strong> request to HR ({lateQuota.remaining} of {lateQuota.limit} monthly requests left).
-                      </>
-                    )}
-                  </span>
-                </div>
-              )
+              <div
+                role="status"
+                className="flex items-start gap-2.5 text-xs text-amber-800 dark:text-amber-200 bg-amber-50 dark:bg-amber-950/40 p-3.5 rounded-xl border border-amber-200 dark:border-amber-800/70"
+              >
+                <AlertCircle size={15} className="shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
+                <span className="leading-relaxed">
+                  {hasPendingToday ? (
+                    <>
+                      Your <strong>Late Check-In Approval</strong> request for today is already pending HR review.
+                    </>
+                  ) : (
+                    <>
+                      Check-in cutoff ({checkinCloseHm} IST) has passed. Submitting will send a{' '}
+                      <strong>Late Check-In Approval</strong> request to HR.
+                    </>
+                  )}
+                </span>
+              </div>
             )}
 
             <div className="flex items-center gap-3 pt-2">
@@ -934,18 +920,16 @@ export default function SelfServiceDashboard() {
               <button
                 type="button"
                 onClick={confirmCheckin}
-                disabled={checkingIn || lateLimitReached || isBeforeCheckinOpen}
+                disabled={checkingIn || isBeforeCheckinOpen}
                 className="flex-1 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-semibold text-xs sm:text-sm shadow-xs cursor-pointer"
               >
                 {checkingIn
                   ? 'Submitting...'
                   : isBeforeCheckinOpen
                       ? `Opens at ${fmtTime(checkinOpenHm)}`
-                      : lateLimitReached
-                        ? 'Monthly Limit Reached'
-                        : isPastCheckinClose
-                          ? 'Request HR Approval'
-                          : 'Yes, Clock In'}
+                      : isPastCheckinClose
+                        ? 'Request HR Approval'
+                        : 'Yes, Clock In'}
               </button>
             </div>
           </div>

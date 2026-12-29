@@ -26,6 +26,33 @@ function escapeHtml(value: string): string {
     .replace(/'/g, '&#39;');
 }
 
+function stripEnvQuotes(value?: string | null): string {
+  if (value === undefined || value === null) return '';
+  const trimmed = String(value).trim();
+  if (
+    trimmed.length >= 2 &&
+    ((trimmed.startsWith('"') && trimmed.endsWith('"')) ||
+      (trimmed.startsWith("'") && trimmed.endsWith("'")))
+  ) {
+    return trimmed.slice(1, -1);
+  }
+  return trimmed;
+}
+
+function formatSmtpError(err: any): string {
+  if (!err) return 'Unknown SMTP error';
+  const tags: string[] = [];
+  if (err.code) tags.push(`code=${err.code}`);
+  if (err.responseCode) tags.push(`responseCode=${err.responseCode}`);
+  if (err.command) tags.push(`command=${err.command}`);
+  const detail = err.message || String(err);
+  return tags.length > 0 ? `[${tags.join(' ')}] ${detail}` : detail;
+}
+
+const SMTP_CONNECTION_TIMEOUT_MS = 15_000;
+const SMTP_GREETING_TIMEOUT_MS = 15_000;
+const SMTP_SOCKET_TIMEOUT_MS = 20_000;
+
 @Injectable()
 export class MailService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(MailService.name);
@@ -48,7 +75,7 @@ export class MailService implements OnModuleInit, OnModuleDestroy {
     const transporter = this.getTransporter();
     if (!transporter) {
       this.logger.warn(
-        'Nodemailer SMTP is not configured (set SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS in apps/api/.env).',
+        'Nodemailer SMTP is not configured (set SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS in root .env for Docker or apps/api/.env locally).',
       );
       return;
     }
@@ -59,7 +86,9 @@ export class MailService implements OnModuleInit, OnModuleDestroy {
         this.logger.log('Nodemailer SMTP transporter verified and ready.');
       })
       .catch((err) => {
-        this.logger.error(`Nodemailer SMTP verification failed: ${err?.message || err}`);
+        this.logger.error(
+          `Nodemailer SMTP verification failed: ${formatSmtpError(err)}`,
+        );
       });
   }
 
@@ -73,25 +102,41 @@ export class MailService implements OnModuleInit, OnModuleDestroy {
   private getTransporter(): Transporter | null {
     if (this.transporter) return this.transporter;
 
-    const smtpUrl = this.configService.get<string>('SMTP_URL')?.trim();
+    const smtpUrl = stripEnvQuotes(this.configService.get<string>('SMTP_URL')).trim();
     if (smtpUrl) {
       this.transporter = nodemailer.createTransport(smtpUrl);
       return this.transporter;
     }
 
-    const service = this.configService.get<string>('SMTP_SERVICE')?.trim();
-    const host = this.configService.get<string>('SMTP_HOST')?.trim();
+    const service = stripEnvQuotes(this.configService.get<string>('SMTP_SERVICE')).trim();
+    const host = stripEnvQuotes(this.configService.get<string>('SMTP_HOST')).trim();
     if (!host && !service) return null;
 
-    const port = Number(this.configService.get<string>('SMTP_PORT') || 587);
-    const secure =
-      this.configService.get<string>('SMTP_SECURE') === 'true' || port === 465;
-    const user = this.configService.get<string>('SMTP_USER')?.trim();
-    const pass = this.configService.get<string>('SMTP_PASS');
+    const rawPort = stripEnvQuotes(this.configService.get<string>('SMTP_PORT')).trim();
+    const parsedPort = rawPort ? Number(rawPort) : 587;
+    const port =
+      Number.isFinite(parsedPort) && parsedPort > 0 && parsedPort <= 65535
+        ? Math.floor(parsedPort)
+        : 587;
+    const rawSecure = stripEnvQuotes(this.configService.get<string>('SMTP_SECURE'))
+      .trim()
+      .toLowerCase();
+    const secure = rawSecure === 'true' || rawSecure === '1' || port === 465;
+    const user = stripEnvQuotes(this.configService.get<string>('SMTP_USER')).trim();
+    const pass = stripEnvQuotes(this.configService.get<string>('SMTP_PASS'));
+
+    if ((user && !pass) || (!user && pass)) {
+      this.logger.warn(
+        'Incomplete SMTP auth configuration: both SMTP_USER and SMTP_PASS must be set.',
+      );
+    }
 
     this.transporter = nodemailer.createTransport({
       ...(service ? { service } : { host, port, secure }),
       ...(user && pass ? { auth: { user, pass } } : {}),
+      connectionTimeout: SMTP_CONNECTION_TIMEOUT_MS,
+      greetingTimeout: SMTP_GREETING_TIMEOUT_MS,
+      socketTimeout: SMTP_SOCKET_TIMEOUT_MS,
     });
 
     return this.transporter;
@@ -130,13 +175,13 @@ export class MailService implements OnModuleInit, OnModuleDestroy {
         `Cannot send email "${payload.subject}" to ${payload.to}: SMTP is not configured.`,
       );
       throw new ServiceUnavailableException(
-        'Email service is not configured. Please configure SMTP_HOST, SMTP_PORT, SMTP_USER, and SMTP_PASS in apps/api/.env.',
+        'Email service is not configured. Please configure SMTP_HOST, SMTP_PORT, SMTP_USER, and SMTP_PASS.',
       );
     }
 
     const fromAddress =
-      this.configService.get<string>('SMTP_FROM')?.trim() ||
-      this.configService.get<string>('SMTP_USER')?.trim() ||
+      stripEnvQuotes(this.configService.get<string>('SMTP_FROM')).trim() ||
+      stripEnvQuotes(this.configService.get<string>('SMTP_USER')).trim() ||
       'no-reply@worexa.com';
     const from = fromAddress.includes('<') ? fromAddress : `"Worexa HRMS" <${fromAddress}>`;
 
@@ -158,7 +203,7 @@ export class MailService implements OnModuleInit, OnModuleDestroy {
       return { queued: true, mode: 'smtp', messageId: info.messageId };
     } catch (err: any) {
       this.logger.error(
-        `[SMTP] Failed to send email to=${payload.to}: ${err?.message || err}`,
+        `[SMTP] Failed to send email to=${safeTo} subject="${safeSubject}": ${formatSmtpError(err)}`,
       );
       throw new ServiceUnavailableException(
         'Unable to deliver email via SMTP. Please verify your SMTP configuration and try again.',

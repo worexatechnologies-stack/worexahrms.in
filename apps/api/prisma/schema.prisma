@@ -52,6 +52,7 @@ model Company {
   employeeOnboardings   EmployeeOnboarding[]
   onboardingInvites     OnboardingInvite[]
   hrLetters             HrLetter[]
+  assetHandovers        AssetHandover[]
   dailyWorkTasks        DailyWorkTask[]
   chatRooms             ChatRoom[]
   chatMessages          ChatMessage[]
@@ -169,6 +170,7 @@ model Employee {
   reviewsReceived         PerformanceReview[] @relation("ReviewSubject")
   onboarding              EmployeeOnboarding?
   hrLetters               HrLetter[]
+  assetHandovers          AssetHandover[]
   dailyWorkTasks          DailyWorkTask[]     @relation("DailyWorkTaskAssignee")
   assignedDailyWorkTasks  DailyWorkTask[]     @relation("DailyWorkTaskAssigner")
   reviewedDailyWorkTasks  DailyWorkTask[]     @relation("DailyWorkTaskReviewer")
@@ -1054,6 +1056,40 @@ model HrLetter {
   @@index([companyId, employeeId, createdAt])
   @@index([companyId, status])
   @@map("hr_letters")
+}
+
+model AssetHandover {
+  id                        String    @id @default(uuid()) @db.Uuid
+  companyId                 String    @map("company_id") @db.Uuid
+  employeeId                String    @map("employee_id") @db.Uuid
+  contactNumber             String?   @map("contact_number") @db.VarChar(50)
+  departmentBranch          String?   @map("department_branch") @db.VarChar(150)
+  handedOverBy              String?   @map("handed_over_by") @db.VarChar(150)
+  handoverDate              DateTime? @map("handover_date") @db.Date
+  returnDate                DateTime? @map("return_date") @db.Date
+  items                     Json
+  status                    String    @default("handed_over") @db.VarChar(30)
+  requesterSignature        String?   @map("requester_signature") @db.VarChar(200)
+  requesterName             String?   @map("requester_name") @db.VarChar(150)
+  requesterAckDate          DateTime? @map("requester_ack_date") @db.Date
+  issuingAuthoritySignature String?   @map("issuing_authority_signature") @db.VarChar(200)
+  issuingAuthorityName      String?   @map("issuing_authority_name") @db.VarChar(150)
+  returnRequesterSignature  String?   @map("return_requester_signature") @db.VarChar(200)
+  returnRequesterName       String?   @map("return_requester_name") @db.VarChar(150)
+  returnRequesterDate       DateTime? @map("return_requester_date") @db.Date
+  assetReceivedBy           String?   @map("asset_received_by") @db.VarChar(150)
+  returnRemarks             String?   @map("return_remarks") @db.Text
+  createdBy                 String?   @map("created_by") @db.VarChar(150)
+  updatedBy                 String?   @map("updated_by") @db.VarChar(150)
+  createdAt                 DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                 DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  company  Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  employee Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  @@index([companyId, employeeId, createdAt])
+  @@index([companyId, status])
+  @@map("asset_handovers")
 }
 
 model DailyWorkTask {

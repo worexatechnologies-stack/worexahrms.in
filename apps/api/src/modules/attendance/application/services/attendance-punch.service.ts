@@ -570,6 +570,11 @@ export class AttendancePunchService {
     }
 
     const isActiveCheckIn = status !== 'absent' && Boolean(checkIn) && !checkOut;
+    const isClosedCheckIn = status !== 'absent' && Boolean(checkIn) && Boolean(checkOut);
+    const rawMode = String(data.work_mode || data.mode || '').trim().toLowerCase();
+    const resolvedMode = rawMode === 'wfh' ? 'wfh' : rawMode === 'office' ? 'office' : undefined;
+    const clockInDateObj = checkIn ? parseIstDateTime(dateStr, checkIn) : null;
+    const clockOutDateObj = checkOut ? parseIstDateTime(dateStr, checkOut) : null;
 
     const recordData: any = {
       companyId: user.companyId,
@@ -582,9 +587,15 @@ export class AttendancePunchService {
       workingHours,
       netWorkingHours: workingHours,
       workedSeconds,
-      dailyTaskUpdate: data.daily_task_update
-        ? String(data.daily_task_update).trim().slice(0, 2000)
-        : null,
+      source: 'manual',
+      ...(resolvedMode ? { mode: resolvedMode, workMode: resolvedMode } : {}),
+      ...(data.daily_task_update !== undefined
+        ? {
+            dailyTaskUpdate: data.daily_task_update
+              ? String(data.daily_task_update).trim().slice(0, 2000)
+              : null,
+          }
+        : {}),
       checkinLocation: data.checkin_location
         ? String(data.checkin_location).trim().slice(0, 120)
         : null,
@@ -601,8 +612,24 @@ export class AttendancePunchService {
             isCheckedOut: false,
             activeActivityType: 'working',
             checkoutAt: null,
-            lastResumedAt: new Date(),
-            clockInAt: parseIstDateTime(dateStr, checkIn!),
+            clockInAt: clockInDateObj,
+            lastResumedAt: clockInDateObj,
+            accumulatedWorkSeconds: 0,
+            accumulatedMeetingSeconds: 0,
+            wfhWorkingSeconds: 0,
+            officeWorkingSeconds: 0,
+            presencePauseSeconds: 0,
+            isPaused: false,
+            hrTimerPaused: false,
+            breakStartTime: null,
+          }
+        : {}),
+      ...(isClosedCheckIn
+        ? {
+            isCheckedIn: true,
+            isCheckedOut: true,
+            clockInAt: clockInDateObj,
+            checkoutAt: clockOutDateObj,
             isPaused: false,
             hrTimerPaused: false,
             breakStartTime: null,
@@ -624,17 +651,29 @@ export class AttendancePunchService {
 
     await this.syncManualBreakSessions(user.companyId, emp.id, saved.id, dateStr, breaks);
 
-    await this.audit.log({
-      companyId: user.companyId,
-      actorId: user.id,
-      actorRole: user.role,
-      action: 'attendance.manual_upsert',
-      entityType: 'attendance',
-      entityId: saved.id,
-      details: { employee_id: emp.id, date: dateStr, status },
-    });
+    await Promise.all([
+      this.audit.log({
+        companyId: user.companyId,
+        actorId: user.id,
+        actorRole: user.role,
+        action: 'attendance.manual_upsert',
+        entityType: 'attendance',
+        entityId: saved.id,
+        details: {
+          employee_id: emp.id,
+          date: dateStr,
+          status,
+          check_in: checkIn,
+          check_out: checkOut,
+          late_minutes: recordData.lateMinutes,
+          work_mode: resolvedMode ?? 'office',
+          notes: data.notes ? String(data.notes).trim().slice(0, 500) : null,
+        },
+      }),
+      this.redis?.invalidateCompanyDashboard(user.companyId),
+    ]);
 
-    return { employee_id: emp.id, date: dateStr };
+    return { id: saved.id, employee_id: emp.id, date: dateStr, check_in: checkIn, check_out: checkOut, status };
   }
 
   async manualUpdate(user: AuthenticatedUser, id: string, data: Record<string, any>) {
@@ -746,6 +785,14 @@ export class AttendancePunchService {
           : null;
       }
 
+      if (data.work_mode !== undefined || data.mode !== undefined) {
+        const rawMode = String(data.work_mode || data.mode || '').trim().toLowerCase();
+        if (rawMode === 'wfh' || rawMode === 'office') {
+          update.mode = rawMode;
+          update.workMode = rawMode;
+        }
+      }
+
       if (!rec.checkIn && !update.checkIn) {
         update.checkIn = '09:00:00';
       }
@@ -753,13 +800,38 @@ export class AttendancePunchService {
       const finalCheckIn = 'checkIn' in update ? update.checkIn : rec.checkIn;
       const finalCheckOut = 'checkOut' in update ? update.checkOut : rec.checkOut;
 
+      update.source = 'manual';
+
+      if (data.check_in !== undefined && finalCheckIn) {
+        const newClockInAt = parseIstDateTime(dateStr, padTimeToHms(finalCheckIn));
+        update.clockInAt = newClockInAt;
+        if (!finalCheckOut) {
+          update.lastResumedAt = newClockInAt;
+          update.accumulatedWorkSeconds = 0;
+          update.accumulatedMeetingSeconds = 0;
+          update.wfhWorkingSeconds = 0;
+          update.officeWorkingSeconds = 0;
+          update.presencePauseSeconds = 0;
+        }
+      }
+
       if (finalCheckIn && !finalCheckOut) {
+        update.isCheckedIn = true;
         update.isCheckedOut = false;
         if (rec.isCheckedOut || rec.checkOut) {
           update.activeActivityType = 'working';
           update.checkoutAt = null;
-          update.lastResumedAt = new Date();
+          if (!update.lastResumedAt) {
+            update.lastResumedAt = new Date();
+          }
         }
+      } else if (finalCheckIn && finalCheckOut) {
+        update.isCheckedIn = true;
+        update.isCheckedOut = true;
+        update.checkoutAt = parseIstDateTime(dateStr, padTimeToHms(finalCheckOut));
+        update.isPaused = false;
+        update.hrTimerPaused = false;
+        update.breakStartTime = null;
       }
 
       const hasBreaksKey = data.breaks !== undefined;
@@ -819,17 +891,37 @@ export class AttendancePunchService {
       });
     }
 
-    await this.audit.log({
-      companyId: user.companyId,
-      actorId: user.id,
-      actorRole: user.role,
-      action: 'attendance.manual_update',
-      entityType: 'attendance',
-      entityId: rec.id,
-      details: { status },
-    });
+    await Promise.all([
+      this.audit.log({
+        companyId: user.companyId,
+        actorId: user.id,
+        actorRole: user.role,
+        action: 'attendance.manual_update',
+        entityType: 'attendance',
+        entityId: rec.id,
+        details: {
+          employee_id: rec.employeeId,
+          date: dateStr,
+          previous_check_in: rec.checkIn,
+          previous_check_out: rec.checkOut,
+          previous_status: rec.status,
+          check_in: 'checkIn' in update ? update.checkIn : rec.checkIn,
+          check_out: 'checkOut' in update ? update.checkOut : rec.checkOut,
+          late_minutes: 'lateMinutes' in update ? update.lateMinutes : rec.lateMinutes,
+          status,
+          work_mode: update.workMode ?? rec.workMode,
+          notes: data.notes ? String(data.notes).trim().slice(0, 500) : null,
+        },
+      }),
+      this.redis?.invalidateCompanyDashboard(user.companyId),
+    ]);
 
-    return { id: rec.id, status };
+    return {
+      id: rec.id,
+      status,
+      check_in: 'checkIn' in update ? update.checkIn : rec.checkIn,
+      check_out: 'checkOut' in update ? update.checkOut : rec.checkOut,
+    };
   }
 
   async updateDailyTask(user: AuthenticatedUser, taskInput: string) {
@@ -984,22 +1076,12 @@ export class AttendancePunchService {
         user.id,
         today,
       );
-      if (quota.used >= quota.limit) {
-        throw new ForbiddenException({
-          message: `Monthly clock-in approval request limit reached (${quota.used}/${quota.limit} used this month). Please contact HR directly.`,
-          code: 'LATE_CHECKIN_REQUEST_LIMIT_REACHED',
-          limit: quota.limit,
-          used: quota.used,
-          remaining: 0,
-        });
-      }
 
       const nextRequestNumber = quota.used + 1;
-      const remainingAfter = Math.max(0, quota.limit - nextRequestNumber);
       const [message, speak] = await this.notifications.cleanHrEmployeeMessage(
         user.companyId,
         user.id,
-        `has requested late check-in approval (Request ${nextRequestNumber}/${quota.limit})`,
+        `has requested late check-in approval (Request #${nextRequestNumber} this month)`,
       );
       await this.notifications.notifyHr(
         user.companyId,
@@ -1015,7 +1097,7 @@ export class AttendancePunchService {
           check_in_date: today,
           check_in_time: nowStr,
           request_number: nextRequestNumber,
-          monthly_limit: quota.limit,
+          monthly_limit: null,
           lat: body.lat ?? null,
           lng: body.lng ?? null,
           accuracy: body.accuracy ?? null,
@@ -1027,7 +1109,7 @@ export class AttendancePunchService {
       await this.redis?.invalidateCompanyDashboard(user.companyId);
 
       throw new HttpException(
-        `Check-in closed at ${cfg.checkin_close} IST. Approval request sent to HR (${nextRequestNumber}/${quota.limit} used this month, ${remainingAfter} remaining).`,
+        `Check-in closed at ${cfg.checkin_close} IST. Approval request sent to HR (Request #${nextRequestNumber} this month).`,
         HttpStatus.ACCEPTED,
       );
     }

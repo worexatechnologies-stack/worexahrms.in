@@ -370,7 +370,7 @@ export default function NotificationCenter({
                     <div className="notif-action-row">
                       {Number((n as any).request_number) > 0 && (
                         <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 text-amber-700 border border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800/60">
-                          Request {(n as any).request_number}/{(n as any).monthly_limit || 3}
+                          Request #{(n as any).request_number}
                         </span>
                       )}
                       {isDecided ? (

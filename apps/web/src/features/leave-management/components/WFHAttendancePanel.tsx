@@ -112,7 +112,6 @@ export default function WFHAttendancePanel() {
   const inCheckinWindow  = nowSecs >= openSecs && nowSecs <= closeSecs
   const windowClosed     = (!today || canRequestCheckin) && nowSecs > closeSecs
   const hasPendingLateCheckin = Boolean(lateQuota?.has_pending_today ?? lateQuota?.requested_today)
-  const lateQuotaExhausted = windowClosed && !hasPendingLateCheckin && lateQuota && Number(lateQuota.remaining ?? 0) <= 0
   const timeStr = clock.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true })
   const dateStr = clock.toLocaleDateString('en-IN', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric', timeZone: 'Asia/Kolkata' })
 
@@ -547,7 +546,7 @@ export default function WFHAttendancePanel() {
               className="btn btn-primary"
               style={{ minWidth: 220, padding: '12px 30px', fontSize: '15px', fontWeight: 800, borderRadius: '14px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10, background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)', boxShadow: '0 6px 20px rgba(16, 185, 129, 0.35)', border: 'none' }}
               onClick={handleCheckin}
-              disabled={checking || (isAbsent && !canRequestCheckin) || isBeforeCheckinOpen || hasPendingLateCheckin || Boolean(lateQuotaExhausted)}
+              disabled={checking || (isAbsent && !canRequestCheckin) || isBeforeCheckinOpen || hasPendingLateCheckin}
             >
               <LogIn size={18} />{' '}
               {checking
@@ -564,10 +563,8 @@ export default function WFHAttendancePanel() {
                 : inCheckinWindow
                   ? `Standard window open until ${fmtTime(cfg.checkin_close)} IST`
                   : hasPendingLateCheckin
-                    ? `Late check-in request sent to HR (${lateQuota?.remaining ?? 0} monthly quota left).`
-                    : lateQuotaExhausted
-                      ? 'Monthly late check-in quota exhausted.'
-                      : windowClosed
+                    ? 'Late check-in request sent to HR and awaiting review.'
+                    : windowClosed
                         ? `Standard window closed at ${fmtTime(cfg.checkin_close)} IST · clicking submits HR approval request`
                         : ''}
             </span>

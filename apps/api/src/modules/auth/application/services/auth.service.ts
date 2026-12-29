@@ -478,7 +478,6 @@ export class AuthService {
     const nowTs = now.getTime();
     const device = this.parseDeviceSummary(userAgent);
     const safeUa = String(userAgent || '').slice(0, 500);
-    const dedupeKey = `${employee.id}_${today.replace(/-/g, '')}`;
 
     const rawLat = dto.lat !== undefined && dto.lat !== null ? Number(dto.lat) : NaN;
     const rawLng = dto.lng !== undefined && dto.lng !== null ? Number(dto.lng) : NaN;
@@ -500,30 +499,10 @@ export class AuthService {
     const safeAccuracy =
       coordsValid && Number.isFinite(rawAcc) ? Math.round(rawAcc) : '';
 
-    await this.notifications.notifyHr(
-      company.id,
-      'Employee Login',
-      `${employee.name} logged in.`,
-      'info',
-      {
-        eventId: `login:${dedupeKey}:success`,
-        eventType: 'employee_login.created',
-        sourceEmployeeId: employee.id,
-        speakText: `${employee.name} has logged in.`,
-        login_date: today,
-        login_time: nowStr,
-        lat: safeLat,
-        lng: safeLng,
-        accuracy: safeAccuracy,
-        device,
-        user_agent: safeUa,
-      },
-    );
-
     if (company.slug === 'viyana') return;
 
     const todayDate = new Date(`${today}T00:00:00.000Z`);
-    const [existingAtt, holiday, attSetting] = await Promise.all([
+    const [existingAtt, holiday, approvedLeave, attSetting] = await Promise.all([
       this.prisma.attendanceRecord.findFirst({
         where: { companyId: company.id, employeeId: employee.id, date: todayDate },
       }),
@@ -531,12 +510,23 @@ export class AuthService {
         where: { companyId: company.id, date: todayDate },
         select: { id: true },
       }),
+      this.prisma.leave?.findFirst?.({
+        where: {
+          companyId: company.id,
+          employeeId: employee.id,
+          status: 'approved',
+          startDate: { lte: todayDate },
+          endDate: { gte: todayDate },
+          NOT: { isHalfDay: true },
+        },
+        select: { id: true },
+      }),
       this.prisma.companySetting?.findUnique?.({
         where: { companyId_key: { companyId: company.id, key: 'attendance_settings' } },
       }),
     ]);
 
-    if (holiday) return;
+    if (holiday || approvedLeave) return;
 
     const val = (
       attSetting?.value && typeof attSetting.value === 'object' ? attSetting.value : {}
@@ -554,48 +544,48 @@ export class AuthService {
 
     if (nowTs > checkinCloseTs) {
       if (!existingAtt?.checkIn) {
-        const existingNotice = await this.prisma.notification.findFirst({
+        const existingPendingNotice = await this.prisma.notification.findFirst({
           where: {
             companyId: company.id,
             role: 'hr',
             sourceEmployeeId: employee.id,
             eventType: 'attendance_approval.created',
+            isCleared: false,
+            NOT: { message: { contains: ';decision=' } },
             metadata: { path: ['check_in_date'], equals: today },
           },
         });
-        if (!existingNotice) {
+        if (!existingPendingNotice) {
           const quota = await getMonthlyLateCheckinQuota(
             this.prisma,
             company.id,
             employee.id,
             today,
           );
-          if (quota.used < quota.limit) {
-            const nextRequestNumber = quota.used + 1;
-            await this.notifications.notifyHr(
-              company.id,
-              'Late Check-In Approval',
-              `${employee.name} logged in after the check-in deadline (Request ${nextRequestNumber}/${quota.limit}). Approval is required.`,
-              'warning',
-              {
-                eventId: `attendance_approval:${employee.id}:${today}:${nextRequestNumber}:created`,
-                eventType: 'attendance_approval.created',
-                sourceEmployeeId: employee.id,
-                sourceRequestId: `${employee.id}:${today}:${nextRequestNumber}`,
-                speakText: `${employee.name} requires late check-in approval.`,
-                check_in_date: today,
-                check_in_time: nowStr,
-                request_number: nextRequestNumber,
-                monthly_limit: quota.limit,
-                lat: safeLat,
-                lng: safeLng,
-                accuracy: safeAccuracy,
-                device,
-                user_agent: safeUa,
-              },
-            );
-            await this.redis?.invalidateCompanyDashboard(company.id);
-          }
+          const nextRequestNumber = quota.used + 1;
+          await this.notifications.notifyHr(
+            company.id,
+            'Late Check-In Approval',
+            `${employee.name} requires late check-in approval (Request #${nextRequestNumber} this month).`,
+            'warning',
+            {
+              eventId: `attendance_approval:${employee.id}:${today}:${nextRequestNumber}:created`,
+              eventType: 'attendance_approval.created',
+              sourceEmployeeId: employee.id,
+              sourceRequestId: `${employee.id}:${today}:${nextRequestNumber}`,
+              speakText: `${employee.name} requires late check-in approval.`,
+              check_in_date: today,
+              check_in_time: nowStr,
+              request_number: nextRequestNumber,
+              monthly_limit: null,
+              lat: safeLat,
+              lng: safeLng,
+              accuracy: safeAccuracy,
+              device,
+              user_agent: safeUa,
+            },
+          );
+          await this.redis?.invalidateCompanyDashboard(company.id);
         }
       }
       return;
