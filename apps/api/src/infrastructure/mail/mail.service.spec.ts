@@ -1,4 +1,4 @@
-import { ServiceUnavailableException } from '@nestjs/common';
+import { Logger, ServiceUnavailableException } from '@nestjs/common';
 import nodemailer from 'nodemailer';
 import { MailService } from './mail.service';
 
@@ -17,18 +17,23 @@ describe('MailService', () => {
   });
 
   it('throws ServiceUnavailableException when SMTP is not configured', async () => {
-    const configService = { get: jest.fn().mockReturnValue(undefined) } as any;
-    const service = new MailService(configService);
+    const errorSpy = jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+    try {
+      const configService = { get: jest.fn().mockReturnValue(undefined) } as any;
+      const service = new MailService(configService);
 
-    await expect(
-      service.sendPasswordResetOtpEmail({
-        to: 'user@worexa.com',
-        name: 'Aarav',
-        companyName: 'Worexa',
-        otp: '123456',
-        expiresMinutes: 10,
-      }),
-    ).rejects.toThrow(ServiceUnavailableException);
+      await expect(
+        service.sendPasswordResetOtpEmail({
+          to: 'user@worexa.com',
+          name: 'Aarav',
+          companyName: 'Worexa',
+          otp: '123456',
+          expiresMinutes: 10,
+        }),
+      ).rejects.toThrow(ServiceUnavailableException);
+    } finally {
+      errorSpy.mockRestore();
+    }
   });
 
   it('sends OTP email via Nodemailer SMTP when configured', async () => {

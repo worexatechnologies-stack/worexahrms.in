@@ -1039,12 +1039,6 @@ export class AttendancePunchService {
     }
 
     if (user.companySlug !== 'viyana') {
-      const holiday = await this.prisma.holiday.findFirst({
-        where: { companyId: user.companyId, date: todayDate },
-      });
-      if (holiday) {
-        throw new BadRequestException(`Today is a holiday: ${holiday.title}. No check-in required.`);
-      }
       if (now < openDt) {
         throw new BadRequestException(`Check-in window not open yet. Opens at ${cfg.checkin_open} IST.`);
       }

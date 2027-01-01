@@ -412,9 +412,9 @@ describe('AuthService', () => {
     await expect(bcrypt.compare('NewPass@789', savedHash)).resolves.toBe(true);
   });
 
-  it('does not send Employee Login notification on normal login, and auto-sends Late Check-In Approval after cutoff', async () => {
+  it('does not send Employee Login notification on normal login, and auto-sends Late Check-In Approval after cutoff (including holidays)', async () => {
     prisma.attendanceRecord = { findFirst: jest.fn().mockResolvedValue(null) };
-    prisma.holiday = { findFirst: jest.fn().mockResolvedValue(null) };
+    prisma.holiday = { findFirst: jest.fn().mockResolvedValue({ id: 'hol-1', title: "New Year's Day" }) };
     prisma.leave = { findFirst: jest.fn().mockResolvedValue(null) };
     prisma.companySetting = {
       findUnique: jest.fn().mockResolvedValue({

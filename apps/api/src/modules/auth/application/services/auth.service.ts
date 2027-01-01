@@ -502,13 +502,9 @@ export class AuthService {
     if (company.slug === 'viyana') return;
 
     const todayDate = new Date(`${today}T00:00:00.000Z`);
-    const [existingAtt, holiday, approvedLeave, attSetting] = await Promise.all([
+    const [existingAtt, approvedLeave, attSetting] = await Promise.all([
       this.prisma.attendanceRecord.findFirst({
         where: { companyId: company.id, employeeId: employee.id, date: todayDate },
-      }),
-      this.prisma.holiday?.findFirst?.({
-        where: { companyId: company.id, date: todayDate },
-        select: { id: true },
       }),
       this.prisma.leave?.findFirst?.({
         where: {
@@ -526,7 +522,7 @@ export class AuthService {
       }),
     ]);
 
-    if (holiday || approvedLeave) return;
+    if (approvedLeave) return;
 
     const val = (
       attSetting?.value && typeof attSetting.value === 'object' ? attSetting.value : {}

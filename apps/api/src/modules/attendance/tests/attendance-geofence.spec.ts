@@ -196,6 +196,40 @@ describe('Office 50m geofence enforcement', () => {
       }
     });
 
+    it('allows employees to check in on a company holiday', async () => {
+      prisma.holiday.findFirst.mockResolvedValue({
+        id: 'hol-1',
+        title: "New Year's Day",
+        date: new Date('2027-01-01T00:00:00.000Z'),
+      });
+      engine.getAttendanceSettings.mockResolvedValue({
+        checkin_open: '09:00',
+        late_after: '09:40',
+        checkin_close: '09:40',
+        lunch_start: '13:30',
+        lunch_end: '14:30',
+        evening_start: '16:30',
+        evening_end: '17:00',
+        geofence_radius_meters: 50,
+        office_locations: [{ ...DEFAULT_OFFICE_LOCATION }],
+      });
+
+      jest.useFakeTimers();
+      jest.setSystemTime(new Date('2027-01-01T03:45:00.000Z')); // 09:15 AM IST
+
+      try {
+        const res = await punchService.checkin(
+          employeeUser,
+          { lat: officeLat, lng: officeLng, accuracy: 10 },
+          'jest',
+        );
+        expect(res.id).toBe('att-new');
+        expect(res.status).toBe('present');
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
     it('sends Late Check-In Approval request to HR with 202 Accepted when employee clocks in after 09:40 AM cutoff', async () => {
       expect(DEFAULT_ATTENDANCE_SETTINGS.checkin_close).toBe('09:40');
       expect(DEFAULT_ATTENDANCE_SETTINGS.late_after).toBe('09:40');
